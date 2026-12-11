@@ -1,0 +1,3303 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мопсы на поездах — Полный обновлённый симулятор</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Базовые стили и оформление элементов управления для мобильных и ПК экранов */
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            background-color: #090d16;
+            color: #f8fafc;
+        }
+        .font-display {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 12px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #10b981 0%, #3b82f6 40%, #f59e0b 75%, #ef4444 100%);
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 4px solid #e11d48;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            margin-top: -8px;
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        input[type="range"]::-moz-range-track {
+            height: 12px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #10b981 0%, #3b82f6 40%, #f59e0b 75%, #ef4444 100%);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 4px solid #e11d48;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+        .turbo-glow {
+            box-shadow: 0 0 36px rgba(244, 63, 94, 0.42), 0 20px 45px -10px rgba(0, 0, 0, 0.65);
+        }
+        .night-glow {
+            box-shadow: 0 0 32px rgba(56, 189, 248, 0.22), 0 20px 50px -10px rgba(0, 0, 0, 0.85);
+        }
+        @keyframes flashPulse {
+            0% { opacity: 0.92; }
+            100% { opacity: 0; }
+        }
+        .camera-flash-anim {
+            animation: flashPulse 0.45s ease-out forwards;
+        }
+        @keyframes caseSpinPulse {
+            0% { transform: scale(0.94) rotate(-2deg); }
+            50% { transform: scale(1.04) rotate(2deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .case-reveal-anim {
+            animation: caseSpinPulse 0.42s ease-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-5 select-none">
+
+    <!-- Верхняя панель: заголовок, телеметрия, переключатель скорости, монеты, счётчик, тема и звук -->
+    <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-600 to-red-700 flex items-center justify-center shadow-lg border border-rose-400/30">
+                <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 15h16a2 2 0 0 0 2-2v-1a7 7 0 0 0-7-7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 1 2z"/>
+                    <path d="M3 19h18"/>
+                    <path d="M14 5l4 6"/>
+                    <circle cx="7" cy="15" r="1.5"/>
+                    <circle cx="17" cy="15" r="1.5"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-black tracking-tight text-white flex flex-wrap items-center gap-2">
+                    <span>МОПСЫ НА «<span id="headerTrainTitle">САПСАНЕ</span>»</span>
+                    <span id="headerTrainBadge" class="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">РЖД ЭКСПРЕСС</span>
+                </h1>
+                <p id="headerTrainSubtitle" class="text-xs sm:text-sm text-slate-400">Москва — Санкт-Петербург • Векторная симуляция аэродинамики</p>
+            </div>
+        </div>
+
+        <!-- Телеметрия и быстрый переключатель скорости в верхней панели -->
+        <div id="topSpeedHud" class="flex flex-wrap items-center gap-3 sm:gap-4 bg-slate-900/95 border border-slate-700/80 rounded-2xl px-3.5 py-2 shadow-lg">
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Скорость / Цель</div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="hudSpeedValue" class="font-display text-xl sm:text-2xl font-black text-white tabular-nums">140</span>
+                    <span class="text-xs font-bold text-rose-400">км/ч</span>
+                    <span id="hudTargetSpeed" class="font-display text-xs font-bold text-slate-400 tabular-nums">(→140)</span>
+                </div>
+            </div>
+
+            <!-- Компактный переключатель скорости в шапке -->
+            <div class="flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+                <button id="topSpeedDownBtn" type="button" title="Сбросить скорость (-35 км/ч)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-sky-300 transition active:scale-95">
+                    −
+                </button>
+                <button id="topSpeedCycleBtn" type="button" title="Переключить режим скорости" class="px-2.5 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600/40 text-xs font-extrabold text-rose-200 border border-rose-500/40 transition active:scale-95">
+                    ⚡ Режим
+                </button>
+                <button id="topSpeedUpBtn" type="button" title="Прибавить скорость (+35 км/ч)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-amber-300 transition active:scale-95">
+                    +
+                </button>
+            </div>
+
+            <div class="h-8 w-[1px] bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Рекорд / Цель</div>
+                <div class="flex items-baseline gap-1">
+                    <span id="hudRecordValue" class="font-display text-sm sm:text-base font-black text-cyan-300 tabular-nums">300</span>
+                    <span class="text-[11px] font-bold text-slate-400">🪙</span>
+                </div>
+            </div>
+            <div class="h-8 w-[1px] bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Монеты</div>
+                <div class="flex items-baseline gap-1">
+                    <span id="hudCoinsValue" class="font-display text-xl sm:text-2xl font-black text-amber-300 tabular-nums">300</span>
+                    <span class="text-xs font-bold text-amber-400">🪙</span>
+                </div>
+            </div>
+            <div class="h-8 w-[1px] bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">На поезде (6)</div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="hudPugCount" class="font-display text-base sm:text-lg font-black text-emerald-300 tabular-nums">6 / 6</span>
+                    <span id="hudFallenCount" class="font-display text-xs font-extrabold text-cyan-300 tabular-nums">(0 упало)</span>
+                </div>
+            </div>
+            <div class="hidden xl:block h-8 w-[1px] bg-slate-700"></div>
+            <div class="hidden xl:block">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Перегрузка</div>
+                <div id="hudGForce" class="text-xs sm:text-sm font-extrabold text-cyan-300 tabular-nums">1.4 G</div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="respawnPugsBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 text-xs sm:text-sm font-bold transition active:scale-95 shadow-md">
+                <span>🐕 Вернуть всех 6</span>
+            </button>
+
+            <button id="themeToggleBtn" type="button" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold transition active:scale-95 shadow-md">
+                <span id="themeIcon">☀️</span>
+                <span id="themeLabel">День</span>
+            </button>
+
+            <button id="soundToggleBtn" type="button" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold transition active:scale-95 shadow-md">
+                <span id="soundIcon">🔇</span>
+                <span id="soundLabel">Звук: Выкл</span>
+            </button>
+
+            <button id="voiceToggleBtn" type="button" title="Озвучивать реплики голосом (если включён звук)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 border border-slate-700/80 text-xs font-semibold text-slate-300 transition active:scale-95 shadow-md">
+                <span id="voiceIcon">🗣️</span>
+                <span id="voiceLabel">Речь: Выкл</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Основная векторная сцена (SVG) -->
+    <main class="max-w-6xl w-full mx-auto flex-1 flex flex-col justify-center">
+        <div id="sceneContainer" class="relative w-full rounded-3xl overflow-hidden shadow-2xl border-2 border-slate-700/80 bg-sky-300 transition-all duration-500">
+
+            <!-- Вспышка фотокамеры при съёмке -->
+            <div id="cameraFlashOverlay" class="pointer-events-none absolute inset-0 z-30 bg-white opacity-0"></div>
+
+            <!-- Компактная плашка станции, отдачи и статуса приземлившихся участников -->
+            <div class="hidden sm:flex absolute top-3 right-3 z-10 bg-slate-950/82 backdrop-blur-md border border-slate-700/75 rounded-2xl px-3.5 py-2 shadow-lg flex-col items-end gap-1.5 max-w-[310px]">
+                <div class="w-full flex items-center justify-between gap-2">
+                    <span id="stationBannerText" class="text-[11px] font-extrabold text-amber-300 truncate">🚉 Станция: Тверь • 260м</span>
+                    <span id="hudModeBadge" class="text-[10px] font-extrabold text-emerald-400 shrink-0">Крейсерский</span>
+                </div>
+                <div class="w-full flex items-center justify-between gap-2">
+                    <span id="recoilDirectionLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Отдача / Брыли</span>
+                    <span id="recoilBadge" class="text-[10px] font-extrabold text-amber-300 tabular-nums">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                    <div id="cheekBar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-100" style="width: 40%;"></div>
+                </div>
+                <div id="safeLandedSummary" class="text-[11px] font-semibold text-emerald-300 text-right leading-tight">
+                    Все 6 участников держатся крепко
+                </div>
+            </div>
+
+            <!-- Баннер уведомлений -->
+            <div id="toastBanner" class="pointer-events-none absolute top-3 left-3 z-20 opacity-0 transition-opacity duration-300 bg-slate-950/90 border border-amber-400/60 text-amber-200 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-extrabold shadow-xl">
+                +150 🪙 за остановку на станции!
+            </div>
+
+            <!-- Виньетка высокой скорости -->
+            <div id="speedVignette" class="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-200" style="background: radial-gradient(circle, transparent 58%, rgba(225, 29, 72, 0.25) 100%);"></div>
+
+            <!-- Векторный холст 1200x540 -->
+            <svg id="sapsanSvg" viewBox="0 0 1200 540" class="w-full h-auto block select-none" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                    <linearGradient id="skyDayGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="65%" stop-color="#bae6fd"/>
+                        <stop offset="100%" stop-color="#f0f9ff"/>
+                    </linearGradient>
+                    <linearGradient id="skyNightGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#020617"/>
+                        <stop offset="55%" stop-color="#0f172a"/>
+                        <stop offset="100%" stop-color="#1e1b4b"/>
+                    </linearGradient>
+                    <linearGradient id="hillFarGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#7dd3fc"/>
+                        <stop offset="100%" stop-color="#93c5fd"/>
+                    </linearGradient>
+                    <linearGradient id="hillFarNightGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#0f172a"/>
+                        <stop offset="100%" stop-color="#1e293b"/>
+                    </linearGradient>
+                    <linearGradient id="hillNearGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#4ade80"/>
+                        <stop offset="100%" stop-color="#16a34a"/>
+                    </linearGradient>
+                    <linearGradient id="hillNearNightGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#064e3b"/>
+                        <stop offset="100%" stop-color="#022c22"/>
+                    </linearGradient>
+                    <linearGradient id="trainBodyGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="65%" stop-color="#f1f5f9"/>
+                        <stop offset="100%" stop-color="#cbd5e1"/>
+                    </linearGradient>
+                    <linearGradient id="cockpitGlassGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#0f172a"/>
+                        <stop offset="55%" stop-color="#1e293b"/>
+                        <stop offset="100%" stop-color="#334155"/>
+                    </linearGradient>
+                    <linearGradient id="windowNightGlowGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fef08a"/>
+                        <stop offset="60%" stop-color="#facc15"/>
+                        <stop offset="100%" stop-color="#eab308"/>
+                    </linearGradient>
+                    <linearGradient id="headlightBeamGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.78"/>
+                        <stop offset="45%" stop-color="#fef08a" stop-opacity="0.32"/>
+                        <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+                    </linearGradient>
+                    <linearGradient id="tongueGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#fb7185"/>
+                        <stop offset="60%" stop-color="#f43f5e"/>
+                        <stop offset="100%" stop-color="#e11d48"/>
+                    </linearGradient>
+                    <filter id="neonGlow" x="-40%" y="-40%" width="180%" height="180%">
+                        <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                    <filter id="motionBlur" x="-20%" y="0%" width="140%" height="100%">
+                        <feGaussianBlur id="blurNode" in="SourceGraphic" stdDeviation="0 0" />
+                    </filter>
+                </defs>
+
+                <!-- Главная группа камеры -->
+                <g id="cameraRig">
+                    <!-- 1. НЕБО, СОЛНЦЕ, ЛУНА И ЗВЁЗДЫ -->
+                    <rect id="skyRect" width="1200" height="540" fill="url(#skyDayGrad)" />
+                    <g id="daySun">
+                        <circle cx="1020" cy="95" r="46" fill="#fef08a" opacity="0.88" />
+                        <circle cx="1020" cy="95" r="68" fill="#fef08a" opacity="0.25" />
+                    </g>
+                    <g id="nightSkyGroup" opacity="0">
+                        <g id="layerStars"></g>
+                        <g transform="translate(1010, 88)" filter="url(#neonGlow)">
+                            <circle cx="0" cy="0" r="36" fill="#fef08a" opacity="0.22" />
+                            <path d="M -8,-26 A 26,26 0 1,0 24,14 A 21,21 0 1,1 -8,-26 Z" fill="#fef9c3" />
+                        </g>
+                    </g>
+
+                    <!-- 2. ОБЛАКА -->
+                    <g id="layerClouds"></g>
+
+                    <!-- 3. ДАЛЬНИЕ ХОЛМЫ И НОЧНОЙ ГОРОДСКОЙ ГОРИЗОНТ -->
+                    <g id="layerFarHills"></g>
+                    <g id="layerCityHorizon" opacity="0"></g>
+
+                    <!-- 4. ЛОКАЦИИ (ГОРОД, ТАЙГА, ПРИГОРОД, ЛЕС) -->
+                    <g id="layerTrees" filter="url(#motionBlur)"></g>
+                    <g id="layerLocationProps" filter="url(#motionBlur)"></g>
+
+                    <!-- 5. ОПОРЫ КОНТАКТНОЙ СЕТИ, СЕМАФОРЫ, ПРОВОДА И СТАНЦИЯ -->
+                    <g id="layerPoles" filter="url(#motionBlur)"></g>
+                    <g id="layerSignals"></g>
+                    <g id="contactWiresGroup">
+                        <line x1="0" y1="115" x2="1200" y2="115" stroke="#1e293b" stroke-width="2.5" opacity="0.75" />
+                        <line x1="0" y1="134" x2="1200" y2="134" stroke="#334155" stroke-width="1.5" opacity="0.55" />
+                    </g>
+                    <g id="layerStationPlatform"></g>
+
+                    <!-- 6. НАСЫПЬ, ШПАЛЫ И РЕЛЬСЫ -->
+                    <g id="layerTrack">
+                        <rect id="embankmentBase" x="0" y="442" width="1200" height="98" fill="#475569" />
+                        <rect id="embankmentBallast" x="0" y="458" width="1200" height="28" fill="#64748b" />
+                        <g id="layerSleepers" filter="url(#motionBlur)"></g>
+                        <rect id="railTop" x="0" y="462" width="1200" height="6" fill="#cbd5e1" />
+                        <rect id="railHighlight" x="0" y="462" width="1200" height="2" fill="#f8fafc" />
+                        <rect id="nightGroundGlow" x="0" y="442" width="1200" height="98" fill="#fef08a" opacity="0" />
+                    </g>
+
+                    <!-- 7. ПРИЗЕМЛИВШИЕСЯ УЧАСТНИКИ («ВСЁ НОРМ ✓») -->
+                    <g id="layerSafeLandedPugs"></g>
+
+                    <!-- 8. РОССИЙСКИЙ ПОЕЗД И ЭКИПАЖ НА БОРТУ -->
+                    <g id="trainRig">
+                        <circle id="tailMarkerHalo" cx="44" cy="366" r="24" fill="#ef4444" opacity="0.2" filter="url(#neonGlow)" />
+                        <polygon id="headlightBeam" points="952,368 1200,318 1200,435" fill="url(#headlightBeamGrad)" opacity="0.24" />
+                        <path id="aeroShockwave" d="M 975,245 Q 1035,345 975,452" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" opacity="0" filter="url(#neonGlow)" />
+
+                        <g id="pantograph" transform="translate(520, 210)">
+                            <rect x="-32" y="26" width="64" height="8" rx="3" fill="#475569" />
+                            <line x1="-20" y1="26" x2="8" y2="2" stroke="#64748b" stroke-width="4" stroke-linecap="round" />
+                            <line x1="18" y1="26" x2="-10" y2="2" stroke="#475569" stroke-width="4" stroke-linecap="round" />
+                            <line x1="-26" y1="-95" x2="28" y2="-95" stroke="#1e293b" stroke-width="4" stroke-linecap="round" />
+                            <line x1="8" y1="2" x2="-4" y2="-95" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="-10" y1="2" x2="12" y2="-95" stroke="#64748b" stroke-width="3" />
+                            <g id="pantographSparks" opacity="0" filter="url(#neonGlow)">
+                                <circle cx="0" cy="-95" r="7" fill="#fef08a" />
+                                <line x1="0" y1="-95" x2="-18" y2="-110" stroke="#fde047" stroke-width="2.5" />
+                                <line x1="0" y1="-95" x2="16" y2="-112" stroke="#38bdf8" stroke-width="2.5" />
+                                <line x1="0" y1="-95" x2="-22" y2="-86" stroke="#f97316" stroke-width="2" />
+                            </g>
+                        </g>
+
+                        <g id="trainBodyLayer"></g>
+
+                        <path id="trainNightShade" d="M 55,242 L 845,242 C 905,242 958,295 976,368 C 981,388 972,412 950,418 L 55,418 C 42,418 36,408 36,395 L 36,262 C 36,249 44,242 55,242 Z"
+                              fill="#0f172a" opacity="0" pointer-events="none" />
+
+                        <g id="trainHandrailsGroup" stroke="#334155" stroke-width="4" stroke-linecap="round" fill="none">
+                            <path d="M 110,334 L 110,348 M 136,334 L 136,348 M 110,334 L 136,334" />
+                            <path d="M 255,334 L 255,348 M 281,334 L 281,348 M 255,334 L 281,334" />
+                            <path d="M 405,334 L 405,348 M 431,334 L 431,348 M 405,334 L 431,334" />
+                            <path d="M 555,334 L 555,348 M 581,334 L 581,348 M 555,334 L 581,334" />
+                            <path d="M 665,334 L 665,348 M 691,334 L 691,348 M 665,334 L 691,334" />
+                            <path d="M 782,334 L 782,348 M 808,334 L 808,348 M 782,334 L 808,334" />
+                        </g>
+
+                        <!-- Слой экипажа из 6 слотов на поезде -->
+                        <g id="trainPugsLayer"></g>
+
+                        <!-- Векторные облачка реплик -->
+                        <g id="pugSpeechBubblesLayer"></g>
+
+                        <!-- Тележки, колёса и шатуны паровоза -->
+                        <g id="bogies">
+                            <rect id="bogieFrameLeft" x="135" y="416" width="150" height="22" rx="6" fill="#0f172a" />
+                            <rect id="bogieFrameRight" x="695" y="416" width="150" height="22" rx="6" fill="#0f172a" />
+
+                            <g class="wheel-spin" transform="translate(170, 443)">
+                                <circle cx="0" cy="0" r="19" fill="#334155" stroke="#94a3b8" stroke-width="3" />
+                                <circle cx="0" cy="0" r="8" fill="#64748b" />
+                                <line x1="-15" y1="0" x2="15" y2="0" stroke="#cbd5e1" stroke-width="2.5" />
+                                <line x1="0" y1="-15" x2="0" y2="15" stroke="#cbd5e1" stroke-width="2.5" />
+                            </g>
+                            <g class="wheel-spin" transform="translate(250, 443)">
+                                <circle cx="0" cy="0" r="19" fill="#334155" stroke="#94a3b8" stroke-width="3" />
+                                <circle cx="0" cy="0" r="8" fill="#64748b" />
+                                <line x1="-15" y1="0" x2="15" y2="0" stroke="#cbd5e1" stroke-width="2.5" />
+                                <line x1="0" y1="-15" x2="0" y2="15" stroke="#cbd5e1" stroke-width="2.5" />
+                            </g>
+                            <g class="wheel-spin" transform="translate(730, 443)">
+                                <circle cx="0" cy="0" r="19" fill="#334155" stroke="#94a3b8" stroke-width="3" />
+                                <circle cx="0" cy="0" r="8" fill="#64748b" />
+                                <line x1="-15" y1="0" x2="15" y2="0" stroke="#cbd5e1" stroke-width="2.5" />
+                                <line x1="0" y1="-15" x2="0" y2="15" stroke="#cbd5e1" stroke-width="2.5" />
+                            </g>
+                            <g class="wheel-spin" transform="translate(810, 443)">
+                                <circle cx="0" cy="0" r="19" fill="#334155" stroke="#94a3b8" stroke-width="3" />
+                                <circle cx="0" cy="0" r="8" fill="#64748b" />
+                                <line x1="-15" y1="0" x2="15" y2="0" stroke="#cbd5e1" stroke-width="2.5" />
+                                <line x1="0" y1="-15" x2="0" y2="15" stroke="#cbd5e1" stroke-width="2.5" />
+                            </g>
+
+                            <line id="steamConnectingRod" x1="170" y1="443" x2="810" y2="443" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round" opacity="0" />
+
+                            <g id="wheelSparks" opacity="0" filter="url(#neonGlow)">
+                                <circle cx="152" cy="458" r="4" fill="#fde047" />
+                                <line x1="152" y1="458" x2="122" y2="450" stroke="#f97316" stroke-width="2.5" />
+                                <circle cx="712" cy="458" r="4.5" fill="#fef08a" />
+                                <line x1="712" y1="458" x2="678" y2="448" stroke="#fde047" stroke-width="2.5" />
+                            </g>
+                        </g>
+                    </g>
+
+                    <!-- 9. ЛИНИИ ВЕТРА И СКОРОСТНЫЕ ШЛЕЙФЫ -->
+                    <g id="layerWindLines"></g>
+                </g>
+            </svg>
+        </div>
+
+        <!-- Пульт управления: поезда, станции, фото, локации, скорость, баффы, кейсы и таблица лидеров -->
+        <section class="mt-3 sm:mt-4 bg-slate-900/90 backdrop-blur-lg border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex flex-wrap items-center gap-2">
+                        <span>🎛️ Пульт машиниста: поезда, станции, кейсы и рейтинг</span>
+                        <span id="crewStatusPill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            На поезде: 6 • На земле (всё норм): 0
+                        </span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400">
+                        Останавливайтесь на станциях за <strong class="text-amber-300">+150 🪙</strong>, крутите кейсы с аксессуарами и породами собак, качайте баффы и бейте рекорды в таблице лидеров.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="stopAtStationBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 text-xs sm:text-sm font-bold transition active:scale-95">
+                        <span>🚉 Станция (+150 🪙)</span>
+                    </button>
+                    <button id="takePhotoNowBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/50 text-xs sm:text-sm font-bold transition active:scale-95">
+                        <span>📸 Фоткнуть</span>
+                    </button>
+                    <button id="sayPhraseNowBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 text-xs sm:text-sm font-bold transition active:scale-95">
+                        <span>💬 Реплика</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Выбор российских поездов + конструктор «+ Свой поезд» -->
+            <div class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">🚆 Российские поезда и редактор:</span>
+                    <span id="trainMaxSpeedHint" class="text-xs font-semibold text-amber-300">Макс. скорость состава: 350 км/ч</span>
+                </div>
+                <div id="trainSelectorRow" class="flex flex-wrap gap-2"></div>
+
+                <!-- Конструктор «+ Свой поезд» -->
+                <div id="customTrainBuilder" class="hidden mt-3 pt-3 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+                    <div>
+                        <label for="customTrainNameInput" class="block text-[11px] font-bold text-slate-400 mb-1">Название поезда</label>
+                        <input id="customTrainNameInput" type="text" maxlength="24" value="Экспресс «Волга»" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <div>
+                        <label for="customTrainStyleSelect" class="block text-[11px] font-bold text-slate-400 mb-1">Силуэт / тип</label>
+                        <select id="customTrainStyleSelect" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+                            <option value="highspeed">Высокоскоростной обтекаемый</option>
+                            <option value="commuter">Пригородный / электричка</option>
+                            <option value="locomotive">Электровоз / локомотив</option>
+                            <option value="steam">Ретро-паровоз</option>
+                            <option value="dresina">Дрезина / мотовоз</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="customTrainColorInput" class="block text-[11px] font-bold text-slate-400 mb-1">Цвет акцента</label>
+                        <div class="flex items-center gap-2">
+                            <input id="customTrainColorInput" type="color" value="#06b6d4" class="h-9 w-12 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer">
+                            <span id="customTrainColorHex" class="text-xs font-display text-slate-300">#06B6D4</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="customTrainMaxSpeedInput" class="block text-[11px] font-bold text-slate-400 mb-1">Макс. скорость (40–350)</label>
+                        <input id="customTrainMaxSpeedInput" type="number" min="40" max="350" step="10" value="220" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <div>
+                        <button id="applyCustomTrainBtn" type="button" class="w-full px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-bold transition active:scale-95 shadow">
+                            ✓ Применить поезд
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Локации и лента редких фото -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                <div class="lg:col-span-6 flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">📍 Локация:</span>
+                    <button type="button" data-location="city" class="location-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        🏙️ Город
+                    </button>
+                    <button type="button" data-location="taiga" class="location-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        🌲 Тайга
+                    </button>
+                    <button type="button" data-location="suburb" class="location-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        🏡 Пригород
+                    </button>
+                    <button type="button" data-location="forest" class="location-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        🌳 Лес
+                    </button>
+                </div>
+
+                <div class="lg:col-span-6 bg-slate-950/60 border border-slate-800 rounded-2xl px-3 py-2">
+                    <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 mb-1">
+                        <span>📷 Лента редких фото:</span>
+                        <span id="photoCountBadge" class="text-fuchsia-300">0 кадров</span>
+                    </div>
+                    <div id="photoLogStrip" class="flex items-center gap-2 overflow-x-auto text-xs text-slate-400 py-0.5">
+                        <span class="italic">Кадров пока нет — ждите редкий момент или нажмите «Фоткнуть».</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Предустановки и ползунок скорости -->
+            <div class="space-y-2">
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <button type="button" data-speed="0" class="speed-preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        🛑 0 км/ч<br><span class="text-[10px] font-normal text-slate-400">СТОП / СТАНЦИЯ</span>
+                    </button>
+                    <button type="button" data-speed="65" class="speed-preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 border border-sky-700/50 transition active:scale-95">
+                        🐌 65 км/ч<br><span class="text-[10px] font-normal text-sky-400">ТИПУ СЛАБО</span>
+                    </button>
+                    <button type="button" data-speed="175" class="speed-preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-700/50 transition active:scale-95">
+                        ⚡ 175 км/ч<br><span class="text-[10px] font-normal text-emerald-400">СРЕДНЯЯ / БОДРО</span>
+                    </button>
+                    <button type="button" data-speed="265" class="speed-preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border border-amber-700/50 transition active:scale-95">
+                        🚀 265 км/ч<br><span class="text-[10px] font-normal text-amber-400">СИЛЬНАЯ / СРЫВ</span>
+                    </button>
+                    <button type="button" data-speed="350" class="speed-preset-btn col-span-2 sm:col-span-1 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/50 transition active:scale-95">
+                        🔥 350 км/ч<br><span class="text-[10px] font-normal text-rose-400/80">МАКС / АААА!</span>
+                    </button>
+                </div>
+
+                <div class="relative pt-1 pb-1">
+                    <input id="speedSlider" type="range" min="0" max="350" value="140" step="1" class="w-full" aria-label="Регулятор скорости поезда">
+                    <div class="flex justify-between text-[11px] font-semibold text-slate-500 mt-1 px-1">
+                        <span>0 км/ч</span>
+                        <span>90 км/ч</span>
+                        <span>180 км/ч</span>
+                        <span>250 км/ч</span>
+                        <span id="sliderMaxLabel" class="text-rose-400">350 км/ч (Максимум)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Кейсы: аксессуары для мопсов/собак и замена мопсов на другие породы -->
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm sm:text-base font-extrabold text-white flex flex-wrap items-center gap-2">
+                        <span>🎁 Кейсы с редкостями: аксессуары и новые породы собак</span>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                            Обычный • Редкий • Эпический • Легендарный • Мифический
+                        </span>
+                    </h3>
+                    <button id="restoreAllPugsBtn" type="button" class="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition active:scale-95">
+                        🐶 Вернуть всех мопсов
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Кейс аксессуаров -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="text-xs sm:text-sm font-extrabold text-amber-200">🎒 Кейс аксессуаров для мопсов и собак</div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Выбивает шарфы, очки, шапки и шмотки разной редкости для слотов экипажа.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <button id="openAccessoryCaseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-95 shadow">
+                                Открыть кейс аксессуаров (120 🪙)
+                            </button>
+                            <select id="equipSlotSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400"></select>
+                        </div>
+                    </div>
+
+                    <!-- Кейс замены мопсов на другие породы собак -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="text-xs sm:text-sm font-extrabold text-fuchsia-200">🐕 Кейс пород собак (замена мопсов)</div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Выбивайте хаски, корги, доберманов, бульдогов и других собак с редкостями и ставьте вместо мопсов.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <button id="openBreedCaseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 transition active:scale-95 shadow">
+                                Открыть кейс пород (160 🪙)
+                            </button>
+                            <select id="breedTargetSlotSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-fuchsia-400"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Окно последнего дропа из кейса -->
+                <div id="caseDropBanner" class="bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div id="caseDropText" class="text-xs sm:text-sm font-bold text-slate-300">
+                        🎰 Откройте кейс аксессуаров или пород собак, чтобы испытать удачу!
+                    </div>
+                    <div id="caseDropActions" class="flex flex-wrap items-center gap-2"></div>
+                </div>
+
+                <!-- Коллекция выбитых аксессуаров и пород для быстрой экипировки -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-2.5">
+                        <div class="text-[11px] font-bold text-amber-300 mb-1.5">🧥 Выбитые аксессуары (нажми, чтобы надеть на выбранный слот):</div>
+                        <div id="unlockedAccessoriesList" class="flex flex-wrap gap-1.5 text-xs text-slate-400"></div>
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-2.5">
+                        <div class="text-[11px] font-bold text-fuchsia-300 mb-1.5">🐾 Выбитые породы (нажми, чтобы заменить мопса в слоте):</div>
+                        <div id="unlockedBreedsList" class="flex flex-wrap gap-1.5 text-xs text-slate-400"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Магазин баффов -->
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                        <span>🛒 Магазин баффов</span>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                            Баланс: <span id="shopCoinsDisplay">300</span> 🪙
+                        </span>
+                    </h3>
+                    <span class="text-xs text-slate-400">Остановка на станции даёт <strong class="text-emerald-300">+150 🪙</strong> (плюс бонусы баффов)</span>
+                </div>
+                <div id="buffsShopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+            </div>
+
+            <!-- Таблица лидеров (localStorage) -->
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                            <span>🏆 Таблица лидеров (локальный рейтинг)</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400">
+                            Сохраняется в вашем браузере (<span class="font-display text-slate-300">localStorage</span>). Для общего глобального рейтинга между игроками подключается внешний сервер/БД.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="saveLeaderboardRunBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/50 transition active:scale-95">
+                            💾 Записать текущий заезд
+                        </button>
+                        <button id="refreshLeaderboardBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                            🔄 Обновить
+                        </button>
+                        <button id="resetLeaderboardBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 border border-rose-700/50 transition active:scale-95">
+                            🗑️ Сброс
+                        </button>
+                    </div>
+                </div>
+                <div id="leaderboardList" class="space-y-1.5"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * Мопсы на поездах — Полный обновлённый симулятор (sapsan_pug.html)
+         * Все механики собраны в одном файле без внешних ассетов и с безопасным доступом к DOM/SVG.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+
+            function createSvgElement(tag, attrs = {}) {
+                const el = document.createElementNS(SVG_NS, tag);
+                for (const [k, v] of Object.entries(attrs)) {
+                    el.setAttribute(k, String(v));
+                }
+                return el;
+            }
+
+            // --- 1. РЕДКОСТИ, КЕЙСЫ АКСЕССУАРОВ И ПОРОД СОБАК ---
+            const RARITIES = {
+                common:    { label: 'Обычный',    badgeClass: 'bg-slate-800 text-slate-200 border-slate-600',       color: '#94a3b8' },
+                rare:      { label: 'Редкий',     badgeClass: 'bg-sky-950/80 text-sky-300 border-sky-500/60',       color: '#38bdf8' },
+                epic:      { label: 'Эпический',  badgeClass: 'bg-purple-950/80 text-purple-300 border-purple-500/60', color: '#c084fc' },
+                legendary: { label: 'Легендарный',badgeClass: 'bg-amber-950/80 text-amber-300 border-amber-400/70',  color: '#fbbf24' },
+                mythic:    { label: 'Мифический', badgeClass: 'bg-rose-950/85 text-rose-300 border-rose-500/80',      color: '#fb7185' }
+            };
+
+            const ACCESSORY_ITEMS = [
+                { id: 'acc_scarf_crimson', name: 'Алый шарф зацепера',    rarity: 'common',    primary: '#ef4444', secondary: '#fecaca', collar: '#f87171', hasGoggles: false },
+                { id: 'acc_goggles_sky',   name: 'Небесные очки-пилот',   rarity: 'rare',      primary: '#0284c7', secondary: '#bae6fd', collar: '#38bdf8', hasGoggles: true },
+                { id: 'acc_hood_neon',     name: 'Неоновый худи-турбо',   rarity: 'epic',      primary: '#7c3aed', secondary: '#22d3ee', collar: '#a855f7', hasGoggles: true },
+                { id: 'acc_gold_crown',    name: 'Золотой бомбер-король', rarity: 'legendary', primary: '#eab308', secondary: '#fef08a', collar: '#f59e0b', hasGoggles: true },
+                { id: 'acc_cosmic_aura',   name: 'Космо-мантия Венсуса',  rarity: 'mythic',    primary: '#e11d48', secondary: '#38bdf8', collar: '#fb7185', hasGoggles: true }
+            ];
+
+            const DOG_BREEDS = [
+                { id: 'pug_classic', name: 'Мопс',             rarity: 'common',    furTop: '#f3d5a5', furMid: '#deb478', furBot: '#b88848', mask: '#2b2017', earLen: 1.0,  snoutScale: 0.72, tailCurl: true },
+                { id: 'husky',       name: 'Сибирский хаски',  rarity: 'rare',      furTop: '#f8fafc', furMid: '#cbd5e1', furBot: '#64748b', mask: '#1e293b', earLen: 1.35, snoutScale: 1.15, tailCurl: false },
+                { id: 'corgi',       name: 'Вельш-корги',      rarity: 'rare',      furTop: '#fdba74', furMid: '#f97316', furBot: '#c2410c', mask: '#fff7ed', earLen: 1.3,  snoutScale: 1.0,  tailCurl: false },
+                { id: 'doberman',    name: 'Доберман',         rarity: 'epic',      furTop: '#1e293b', furMid: '#0f172a', furBot: '#020617', mask: '#d97706', earLen: 1.25, snoutScale: 1.22, tailCurl: false },
+                { id: 'bulldog',     name: 'Англ. бульдог',    rarity: 'epic',      furTop: '#fde68a', furMid: '#eab308', furBot: '#a16207', mask: '#3f2e21', earLen: 0.95, snoutScale: 0.82, tailCurl: true },
+                { id: 'samoyed',     name: 'Самоед-облако',    rarity: 'legendary', furTop: '#ffffff', furMid: '#f1f5f9', furBot: '#e2e8f0', mask: '#475569', earLen: 1.15, snoutScale: 1.05, tailCurl: true },
+                { id: 'shiba_myth',  name: 'Сиба-ину «Космос»', rarity: 'mythic',    furTop: '#fb7185', furMid: '#f43f5e', furBot: '#be123c', mask: '#fef08a', earLen: 1.25, snoutScale: 1.0,  tailCurl: true }
+            ];
+
+            // --- 2. КАТАЛОГ РОССИЙСКИХ ПОЕЗДОВ ---
+            const RUSSIAN_TRAINS = [
+                {
+                    id: 'sapsan',
+                    label: 'Сапсан',
+                    badge: 'РЖД ЭКСПРЕСС',
+                    subtitle: 'Москва — Санкт-Петербург • Скоростной электропоезд',
+                    style: 'highspeed',
+                    accent: '#e11d48',
+                    darkAccent: '#9f1239',
+                    bodyFill: 'url(#trainBodyGrad)',
+                    maxSpeed: 350,
+                    hasPantograph: true,
+                    hasWires: true,
+                    soundProfile: 'highspeed'
+                },
+                {
+                    id: 'lastochka',
+                    label: 'Ласточка',
+                    badge: 'ЭС2Г / ЭС1П',
+                    subtitle: 'Скоростной пригородный и межрегиональный электропоезд',
+                    style: 'highspeed',
+                    accent: '#dc2626',
+                    darkAccent: '#7f1d1d',
+                    bodyFill: '#f8fafc',
+                    maxSpeed: 220,
+                    hasPantograph: true,
+                    hasWires: true,
+                    soundProfile: 'electric'
+                },
+                {
+                    id: 'ivolga',
+                    label: 'Иволга',
+                    badge: 'МЦД / ГОРОД',
+                    subtitle: 'Современный городской электропоезд с плавным ходом',
+                    style: 'commuter',
+                    accent: '#f97316',
+                    darkAccent: '#c2410c',
+                    bodyFill: '#f1f5f9',
+                    maxSpeed: 180,
+                    hasPantograph: true,
+                    hasWires: true,
+                    soundProfile: 'electric'
+                },
+                {
+                    id: 'krasnaya_strela',
+                    label: 'Красная стрела',
+                    badge: 'ФИРМЕННЫЙ №1/2',
+                    subtitle: 'Легендарный ночной экспресс с тёмно-бордовым корпусом',
+                    style: 'commuter',
+                    accent: '#991b1b',
+                    darkAccent: '#450a0a',
+                    bodyFill: '#7f1d1d',
+                    maxSpeed: 210,
+                    hasPantograph: false,
+                    hasWires: true,
+                    soundProfile: 'classic'
+                },
+                {
+                    id: 'avrora',
+                    label: 'Аврора',
+                    badge: 'СКОРОСТНОЙ',
+                    subtitle: 'Фирменный экспресс двух столиц с сине-белой ливреей',
+                    style: 'highspeed',
+                    accent: '#0284c7',
+                    darkAccent: '#0369a1',
+                    bodyFill: '#f8fafc',
+                    maxSpeed: 250,
+                    hasPantograph: true,
+                    hasWires: true,
+                    soundProfile: 'highspeed'
+                },
+                {
+                    id: 'chs200_ep20',
+                    label: 'ЧС200 / ЭП20',
+                    badge: 'ЭЛЕКТРОВОЗ',
+                    subtitle: 'Скоростной пассажирский электровоз дальнего следования',
+                    style: 'locomotive',
+                    accent: '#e11d48',
+                    darkAccent: '#881337',
+                    bodyFill: '#e2e8f0',
+                    maxSpeed: 260,
+                    hasPantograph: true,
+                    hasWires: true,
+                    soundProfile: 'locomotive'
+                },
+                {
+                    id: 'vl80_2es6',
+                    label: 'ВЛ80 / 2ЭС6',
+                    badge: 'СИНАРА / ГРУЗОВОЙ',
+                    subtitle: 'Мощный российский локомотив с тяжёлой ходовой частью',
+                    style: 'locomotive',
+                    accent: '#ea580c',
+                    darkAccent: '#7c2d12',
+                    bodyFill: '#cbd5e1',
+                    maxSpeed: 150,
+                    hasPantograph: true,
+                    hasWires: true,
+                    soundProfile: 'locomotive'
+                },
+                {
+                    id: 'p36',
+                    label: 'Ретро-паровоз П36',
+                    badge: '«ГЕНЕРАЛ» ПАРОВОЗ',
+                    subtitle: 'Знаменитый российский паровоз с красной юбкой и шатунами',
+                    style: 'steam',
+                    accent: '#dc2626',
+                    darkAccent: '#7f1d1d',
+                    bodyFill: '#1e293b',
+                    maxSpeed: 135,
+                    hasPantograph: false,
+                    hasWires: false,
+                    soundProfile: 'steam'
+                },
+                {
+                    id: 'drezina',
+                    label: 'Дрезина / Мотовоз',
+                    badge: 'ПУТЕВАЯ МАШИНА',
+                    subtitle: 'Компактный служебный мотовоз — ветер ощущается по-особенному',
+                    style: 'dresina',
+                    accent: '#eab308',
+                    darkAccent: '#a16207',
+                    bodyFill: '#f59e0b',
+                    maxSpeed: 110,
+                    hasPantograph: false,
+                    hasWires: false,
+                    soundProfile: 'dresina'
+                }
+            ];
+
+            let customTrainConfig = {
+                id: 'custom',
+                label: 'Экспресс «Волга»',
+                badge: 'СВОЙ ПОЕЗД',
+                subtitle: 'Пользовательский состав из конструктора мопсов',
+                style: 'highspeed',
+                accent: '#06b6d4',
+                darkAccent: '#0e7490',
+                bodyFill: '#f8fafc',
+                maxSpeed: 220,
+                hasPantograph: true,
+                hasWires: true,
+                soundProfile: 'electric'
+            };
+
+            // --- 3. БАФФЫ И СТАНЦИИ ---
+            const STATION_NAMES = ['Тверь', 'Бологое', 'Вышний Волочёк', 'Окуловка', 'Малая Вишера', 'Чудово'];
+
+            const BUFFS_CATALOG = [
+                { id: 'grip',    icon: '🐾', name: 'Крепкая хватка',  desc: 'Снижает шанс срыва участников на большой скорости.',        baseCost: 100, maxLevel: 4 },
+                { id: 'magnet',  icon: '🧲', name: 'Магнит монет',    desc: 'Добавляет +40 🪙 за уровень к награде на станции.',         baseCost: 120, maxLevel: 4 },
+                { id: 'recoil',  icon: '🛡️', name: 'Анти-отдача',     desc: 'Смягчает отдачу при разгоне и резком торможении.',        baseCost: 100, maxLevel: 4 },
+                { id: 'photo',   icon: '📸', name: 'Авто-фокус',      desc: 'Повышает шанс редких фото-моментов в поездке.',           baseCost: 110, maxLevel: 4 },
+                { id: 'turbo',   icon: '🚀', name: 'Аэро-турбо',      desc: 'Повышает потолок скорости поезда на +15 км/ч за уровень.', baseCost: 140, maxLevel: 3 },
+                { id: 'station', icon: '🚉', name: 'Платформа+',      desc: 'Добавляет ещё +50 🪙 за остановку на станции.',           baseCost: 130, maxLevel: 3 }
+            ];
+
+            const LEADERBOARD_KEY = 'sapsan_pug_leaderboard_v1';
+
+            const state = {
+                trainId: 'sapsan',
+                targetSpeed: 140,
+                currentSpeed: 140,
+                prevSpeed: 140,
+                recoilImpulse: 0,
+                brakeRecoilImpulse: 0,
+                location: 'forest',
+                fallCooldown: 0,
+                time: 0,
+                wheelAngle: 0,
+                soundEnabled: false,
+                voiceEnabled: false,
+                isNight: false,
+                lastClackTime: 0,
+                speechTimer: 2.0,
+                activeSpeech: null,
+                coins: 300,
+                recordCoins: 300,
+                stationsCleared: 0,
+                buffLevels: {
+                    grip: 0,
+                    magnet: 0,
+                    recoil: 0,
+                    photo: 0,
+                    turbo: 0,
+                    station: 0
+                },
+                unlockedAccessories: ['acc_scarf_crimson', 'acc_goggles_sky'],
+                unlockedBreeds: ['pug_classic', 'husky'],
+                lastDrop: null,
+                stationDistance: 260,
+                stationIndex: 0,
+                stationClaimed: false,
+                photoCooldown: 8.5,
+                photosLog: []
+            };
+
+            // --- 4. ССЫЛКИ НА DOM И ГАРАНТИРОВАННОЕ СОЗДАНИЕ SVG СЛОЁВ ---
+            const headerTrainTitle = document.getElementById('headerTrainTitle');
+            const headerTrainBadge = document.getElementById('headerTrainBadge');
+            const headerTrainSubtitle = document.getElementById('headerTrainSubtitle');
+            const trainSelectorRow = document.getElementById('trainSelectorRow');
+            const customTrainBuilder = document.getElementById('customTrainBuilder');
+            const customTrainNameInput = document.getElementById('customTrainNameInput');
+            const customTrainStyleSelect = document.getElementById('customTrainStyleSelect');
+            const customTrainColorInput = document.getElementById('customTrainColorInput');
+            const customTrainColorHex = document.getElementById('customTrainColorHex');
+            const customTrainMaxSpeedInput = document.getElementById('customTrainMaxSpeedInput');
+            const applyCustomTrainBtn = document.getElementById('applyCustomTrainBtn');
+            const trainMaxSpeedHint = document.getElementById('trainMaxSpeedHint');
+            const sliderMaxLabel = document.getElementById('sliderMaxLabel');
+
+            const speedSlider = document.getElementById('speedSlider');
+            const topSpeedDownBtn = document.getElementById('topSpeedDownBtn');
+            const topSpeedCycleBtn = document.getElementById('topSpeedCycleBtn');
+            const topSpeedUpBtn = document.getElementById('topSpeedUpBtn');
+            const hudSpeedValue = document.getElementById('hudSpeedValue');
+            const hudTargetSpeed = document.getElementById('hudTargetSpeed');
+            const hudRecordValue = document.getElementById('hudRecordValue');
+            const hudCoinsValue = document.getElementById('hudCoinsValue');
+            const shopCoinsDisplay = document.getElementById('shopCoinsDisplay');
+            const hudModeBadge = document.getElementById('hudModeBadge');
+            const hudPugCount = document.getElementById('hudPugCount');
+            const hudFallenCount = document.getElementById('hudFallenCount');
+            const hudGForce = document.getElementById('hudGForce');
+            const topSpeedHud = document.getElementById('topSpeedHud');
+            const stationBannerText = document.getElementById('stationBannerText');
+            const toastBanner = document.getElementById('toastBanner');
+            const cameraFlashOverlay = document.getElementById('cameraFlashOverlay');
+            const photoLogStrip = document.getElementById('photoLogStrip');
+            const photoCountBadge = document.getElementById('photoCountBadge');
+            const buffsShopGrid = document.getElementById('buffsShopGrid');
+
+            const openAccessoryCaseBtn = document.getElementById('openAccessoryCaseBtn');
+            const openBreedCaseBtn = document.getElementById('openBreedCaseBtn');
+            const equipSlotSelect = document.getElementById('equipSlotSelect');
+            const breedTargetSlotSelect = document.getElementById('breedTargetSlotSelect');
+            const restoreAllPugsBtn = document.getElementById('restoreAllPugsBtn');
+            const caseDropBanner = document.getElementById('caseDropBanner');
+            const caseDropText = document.getElementById('caseDropText');
+            const caseDropActions = document.getElementById('caseDropActions');
+            const unlockedAccessoriesList = document.getElementById('unlockedAccessoriesList');
+            const unlockedBreedsList = document.getElementById('unlockedBreedsList');
+
+            const saveLeaderboardRunBtn = document.getElementById('saveLeaderboardRunBtn');
+            const refreshLeaderboardBtn = document.getElementById('refreshLeaderboardBtn');
+            const resetLeaderboardBtn = document.getElementById('resetLeaderboardBtn');
+            const leaderboardList = document.getElementById('leaderboardList');
+
+            const cheekBar = document.getElementById('cheekBar');
+            const recoilBadge = document.getElementById('recoilBadge');
+            const recoilDirectionLabel = document.getElementById('recoilDirectionLabel');
+            const safeLandedSummary = document.getElementById('safeLandedSummary');
+            const crewStatusPill = document.getElementById('crewStatusPill');
+            const respawnPugsBtn = document.getElementById('respawnPugsBtn');
+            const stopAtStationBtn = document.getElementById('stopAtStationBtn');
+            const takePhotoNowBtn = document.getElementById('takePhotoNowBtn');
+            const sayPhraseNowBtn = document.getElementById('sayPhraseNowBtn');
+            const sceneContainer = document.getElementById('sceneContainer');
+            const speedVignette = document.getElementById('speedVignette');
+            const presetBtns = document.querySelectorAll('.speed-preset-btn');
+            const locationBtns = document.querySelectorAll('.location-btn');
+
+            const themeToggleBtn = document.getElementById('themeToggleBtn');
+            const themeIcon = document.getElementById('themeIcon');
+            const themeLabel = document.getElementById('themeLabel');
+
+            const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+            const voiceLabel = document.getElementById('voiceLabel');
+
+            function ensureSvgLayer(id, parent) {
+                let el = document.getElementById(id);
+                if (!el && parent) {
+                    el = createSvgElement('g', { id });
+                    parent.appendChild(el);
+                }
+                return el;
+            }
+
+            const sapsanSvg = document.getElementById('sapsanSvg');
+            const cameraRig = ensureSvgLayer('cameraRig', sapsanSvg);
+            const skyRect = document.getElementById('skyRect');
+            const daySun = document.getElementById('daySun');
+            const nightSkyGroup = document.getElementById('nightSkyGroup');
+            const layerStars = ensureSvgLayer('layerStars', nightSkyGroup || cameraRig);
+            const layerClouds = ensureSvgLayer('layerClouds', cameraRig);
+            const layerFarHills = ensureSvgLayer('layerFarHills', cameraRig);
+            const layerCityHorizon = ensureSvgLayer('layerCityHorizon', cameraRig);
+            const layerTrees = ensureSvgLayer('layerTrees', cameraRig);
+            const layerLocationProps = ensureSvgLayer('layerLocationProps', cameraRig);
+            const layerPoles = ensureSvgLayer('layerPoles', cameraRig);
+            const contactWiresGroup = document.getElementById('contactWiresGroup');
+            const layerStationPlatform = ensureSvgLayer('layerStationPlatform', cameraRig);
+            const layerSleepers = ensureSvgLayer('layerSleepers', document.getElementById('layerTrack') || cameraRig);
+            const layerSignals = ensureSvgLayer('layerSignals', cameraRig);
+            const layerSafeLandedPugs = ensureSvgLayer('layerSafeLandedPugs', cameraRig);
+            const trainRig = ensureSvgLayer('trainRig', cameraRig);
+            const trainBodyLayer = ensureSvgLayer('trainBodyLayer', trainRig);
+            const trainHandrailsGroup = document.getElementById('trainHandrailsGroup');
+            const pantograph = document.getElementById('pantograph');
+            const steamConnectingRod = document.getElementById('steamConnectingRod');
+            const bogieFrameLeft = document.getElementById('bogieFrameLeft');
+            const bogieFrameRight = document.getElementById('bogieFrameRight');
+            const trainPugsLayer = ensureSvgLayer('trainPugsLayer', trainRig);
+            const pugSpeechBubblesLayer = ensureSvgLayer('pugSpeechBubblesLayer', trainRig);
+            const layerWindLines = ensureSvgLayer('layerWindLines', cameraRig);
+            const blurNode = document.getElementById('blurNode');
+
+            const embankmentBase = document.getElementById('embankmentBase');
+            const embankmentBallast = document.getElementById('embankmentBallast');
+            const railTop = document.getElementById('railTop');
+            const railHighlight = document.getElementById('railHighlight');
+
+            const trainNightShade = document.getElementById('trainNightShade');
+            const nightGroundGlow = document.getElementById('nightGroundGlow');
+            const headlightBeam = document.getElementById('headlightBeam');
+            const tailMarkerHalo = document.getElementById('tailMarkerHalo');
+            const wheels = document.querySelectorAll('.wheel-spin');
+            const pantographSparks = document.getElementById('pantographSparks');
+            const wheelSparks = document.getElementById('wheelSparks');
+            const aeroShockwave = document.getElementById('aeroShockwave');
+
+            let toastTimeout = null;
+            function showToast(msg) {
+                if (!toastBanner) return;
+                toastBanner.textContent = msg;
+                toastBanner.style.opacity = '1';
+                if (toastTimeout) clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toastBanner.style.opacity = '0';
+                }, 2600);
+            }
+
+            function getActiveTrain() {
+                if (state.trainId === 'custom') return customTrainConfig;
+                return RUSSIAN_TRAINS.find(t => t.id === state.trainId) || RUSSIAN_TRAINS[0];
+            }
+
+            function getEffectiveMaxSpeed() {
+                const baseMax = getActiveTrain().maxSpeed;
+                const turboBonus = (state.buffLevels.turbo || 0) * 15;
+                return Math.min(350, baseMax + turboBonus);
+            }
+
+            function getStationRewardCoins() {
+                const base = 150;
+                const magnetBonus = (state.buffLevels.magnet || 0) * 40;
+                const stationBonus = (state.buffLevels.station || 0) * 50;
+                return base + magnetBonus + stationBonus;
+            }
+
+            function syncRecordAndCoinsUi() {
+                if (state.coins > state.recordCoins) {
+                    state.recordCoins = state.coins;
+                }
+                if (hudCoinsValue) hudCoinsValue.textContent = String(state.coins);
+                if (shopCoinsDisplay) shopCoinsDisplay.textContent = String(state.coins);
+                if (hudRecordValue) hudRecordValue.textContent = String(state.recordCoins);
+                renderBuffsShop();
+            }
+
+            // --- 5. ТАБЛИЦА ЛИДЕРОВ (localStorage) ---
+            function getDefaultLeaderboard() {
+                return [
+                    { name: 'Венсус-Экспресс', coins: 600, maxSpeed: 340, train: 'Сапсан', stations: 2 },
+                    { name: 'Тверской Машинист', coins: 450, maxSpeed: 220, train: 'Ласточка', stations: 1 },
+                    { name: 'Мопс-Зацепер', coins: 300, maxSpeed: 180, train: 'Иволга', stations: 0 }
+                ];
+            }
+
+            function loadLeaderboardEntries() {
+                try {
+                    const raw = window.localStorage.getItem(LEADERBOARD_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                    }
+                } catch (_) {}
+                return getDefaultLeaderboard();
+            }
+
+            function saveLeaderboardEntries(entries) {
+                try {
+                    window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(entries.slice(0, 8)));
+                } catch (_) {}
+            }
+
+            function renderLeaderboard() {
+                if (!leaderboardList) return;
+                const entries = loadLeaderboardEntries().sort((a, b) => (b.coins || 0) - (a.coins || 0));
+                leaderboardList.innerHTML = '';
+
+                entries.slice(0, 6).forEach((row, idx) => {
+                    const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+                    const item = document.createElement('div');
+                    item.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-2 font-extrabold text-white">
+                            <span>${medal}</span>
+                            <span>${row.name || 'Зацепер'}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${row.train || 'Сапсан'}</span>
+                        </div>
+                        <div class="flex items-center gap-3 font-display text-xs">
+                            <span class="text-amber-300 font-extrabold">${row.coins} 🪙</span>
+                            <span class="text-rose-300">${row.maxSpeed} км/ч</span>
+                            <span class="text-emerald-300">🚉 ${row.stations || 0}</span>
+                        </div>
+                    `;
+                    leaderboardList.appendChild(item);
+                });
+            }
+
+            function recordCurrentRunToLeaderboard() {
+                const entries = loadLeaderboardEntries();
+                const tr = getActiveTrain();
+                const onBoard = pugsState.filter(p => p.onTrain).length;
+                entries.push({
+                    name: `Заезд (${onBoard}/6 на борту)`,
+                    coins: state.coins,
+                    maxSpeed: Math.max(Math.round(state.currentSpeed), Math.round(state.targetSpeed)),
+                    train: tr.label,
+                    stations: state.stationsCleared
+                });
+                entries.sort((a, b) => (b.coins || 0) - (a.coins || 0));
+                const topEntries = entries.slice(0, 8);
+                saveLeaderboardEntries(topEntries);
+                renderLeaderboard();
+                showToast(`🏆 Результат (${state.coins} 🪙) сохранён в таблицу лидеров!`);
+            }
+
+            if (saveLeaderboardRunBtn) {
+                saveLeaderboardRunBtn.addEventListener('click', recordCurrentRunToLeaderboard);
+            }
+            if (refreshLeaderboardBtn) {
+                refreshLeaderboardBtn.addEventListener('click', () => {
+                    renderLeaderboard();
+                    showToast('🔄 Таблица лидеров обновлена');
+                });
+            }
+            if (resetLeaderboardBtn) {
+                resetLeaderboardBtn.addEventListener('click', () => {
+                    const defaults = getDefaultLeaderboard();
+                    saveLeaderboardEntries(defaults);
+                    renderLeaderboard();
+                    showToast('🗑️ Таблица лидеров сброшена к базовым записям');
+                });
+            }
+
+            // --- 6. СТАНЦИЯ НА ПУТИ (+150 МОНЕТ ПРИ ОСТАНОВКЕ) ---
+            if (layerStationPlatform) {
+                layerStationPlatform.innerHTML = '';
+                layerStationPlatform.appendChild(createSvgElement('rect', {
+                    x: '0', y: '0', width: '420', height: '14', rx: '4',
+                    fill: '#334155', stroke: '#94a3b8', 'stroke-width': '1.5'
+                }));
+                layerStationPlatform.appendChild(createSvgElement('rect', {
+                    x: '0', y: '0', width: '420', height: '4', rx: '2',
+                    fill: '#fbbf24'
+                }));
+                layerStationPlatform.appendChild(createSvgElement('rect', {
+                    x: '75', y: '-54', width: '270', height: '54', rx: '8',
+                    fill: '#1e293b', stroke: '#e11d48', 'stroke-width': '2'
+                }));
+                layerStationPlatform.appendChild(createSvgElement('rect', {
+                    x: '85', y: '-44', width: '250', height: '28', rx: '4',
+                    fill: '#e11d48'
+                }));
+                const stSign = createSvgElement('text', {
+                    x: '210', y: '-25', 'text-anchor': 'middle',
+                    fill: '#ffffff', 'font-family': 'Inter, sans-serif',
+                    'font-size': '13', 'font-weight': '900', 'letter-spacing': '1.5'
+                });
+                stSign.textContent = 'СТАНЦИЯ • +150 🪙';
+                layerStationPlatform.appendChild(stSign);
+            }
+
+            function claimStationRewardIfNeeded() {
+                if (state.stationClaimed) return;
+                state.stationClaimed = true;
+                state.stationsCleared += 1;
+                const reward = getStationRewardCoins();
+                state.coins += reward;
+                syncRecordAndCoinsUi();
+                playStationChime();
+                const stName = STATION_NAMES[state.stationIndex % STATION_NAMES.length];
+                showToast(`🚉 Остановка «${stName}»: +${reward} 🪙!`);
+            }
+
+            if (stopAtStationBtn) {
+                stopAtStationBtn.addEventListener('click', () => {
+                    state.stationDistance = Math.min(state.stationDistance, 18);
+                    setTargetSpeed(0);
+                    claimStationRewardIfNeeded();
+                });
+            }
+
+            // --- 7. ОТРИСОВКА ВЫБРАННОГО РОССИЙСКОГО ПОЕЗДА ---
+            function renderTrainSilhouette() {
+                if (!trainBodyLayer) return;
+                const tr = getActiveTrain();
+                const effMax = getEffectiveMaxSpeed();
+                trainBodyLayer.innerHTML = '';
+
+                if (headerTrainTitle) headerTrainTitle.textContent = tr.label.toUpperCase();
+                if (headerTrainBadge) headerTrainBadge.textContent = tr.badge;
+                if (headerTrainSubtitle) headerTrainSubtitle.textContent = tr.subtitle;
+                if (trainMaxSpeedHint) trainMaxSpeedHint.textContent = `Макс. скорость состава: ${effMax} км/ч`;
+                if (sliderMaxLabel) sliderMaxLabel.textContent = `${effMax} км/ч (Максимум)`;
+                if (speedSlider) {
+                    speedSlider.max = effMax;
+                    if (state.targetSpeed > effMax) {
+                        setTargetSpeed(effMax);
+                    }
+                }
+
+                if (pantograph) pantograph.setAttribute('opacity', tr.hasPantograph ? '1' : '0');
+                if (contactWiresGroup) contactWiresGroup.setAttribute('opacity', tr.hasWires ? '0.85' : '0.18');
+                if (steamConnectingRod) steamConnectingRod.setAttribute('opacity', tr.style === 'steam' ? '0.92' : '0');
+
+                if (bogieFrameLeft && bogieFrameRight) {
+                    if (tr.style === 'steam' || tr.style === 'dresina') {
+                        bogieFrameLeft.setAttribute('opacity', '0.25');
+                        bogieFrameRight.setAttribute('opacity', tr.style === 'dresina' ? '0.25' : '0.8');
+                    } else {
+                        bogieFrameLeft.setAttribute('opacity', '1');
+                        bogieFrameRight.setAttribute('opacity', '1');
+                    }
+                }
+
+                if (tr.style === 'highspeed') {
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 55,242 L 845,242 C 905,242 958,295 976,368 C 981,388 972,412 950,418 L 55,418 C 42,418 36,408 36,395 L 36,262 C 36,249 44,242 55,242 Z',
+                        fill: tr.bodyFill, stroke: '#94a3b8', 'stroke-width': '2.5'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 37,352 L 971,352 L 975,372 L 37,372 Z',
+                        fill: tr.accent
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 37,374 L 975,374 L 976,380 L 37,380 Z',
+                        fill: tr.darkAccent
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 42,402 L 966,402 C 962,412 955,418 946,418 L 55,418 C 46,418 42,412 42,402 Z',
+                        fill: '#1e293b'
+                    }));
+                    const lbl = createSvgElement('text', {
+                        x: '505', y: '367', fill: '#ffffff',
+                        'font-family': 'Inter, sans-serif', 'font-weight': '900', 'font-size': '15', 'letter-spacing': '4'
+                    });
+                    lbl.textContent = `${tr.label.toUpperCase()} • РЖД`;
+                    trainBodyLayer.appendChild(lbl);
+
+                    for (let x = 85; x <= 671; x += 83) {
+                        trainBodyLayer.appendChild(createSvgElement('rect', {
+                            x, y: '272', width: '68', height: '38', rx: '8',
+                            fill: state.isNight ? 'url(#windowNightGlowGrad)' : '#1e293b',
+                            stroke: state.isNight ? '#fef08a' : '#64748b', 'stroke-width': '2'
+                        }));
+                    }
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 768,268 L 845,268 C 882,268 914,296 926,332 L 768,332 Z',
+                        fill: 'url(#cockpitGlassGrad)', stroke: '#475569', 'stroke-width': '2.5'
+                    }));
+                } else if (tr.style === 'commuter') {
+                    const isDarkBody = tr.id === 'krasnaya_strela';
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '42', y: '246', width: '916', height: '166', rx: '22',
+                        fill: tr.bodyFill, stroke: isDarkBody ? '#450a0a' : '#94a3b8', 'stroke-width': '2.5'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '43', y: '354', width: '914', height: '18',
+                        fill: isDarkBody ? '#fbbf24' : tr.accent
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '44', y: '398', width: '912', height: '14', rx: '6',
+                        fill: '#1e293b'
+                    }));
+                    const lbl = createSvgElement('text', {
+                        x: '500', y: '368', fill: isDarkBody ? '#1e293b' : '#ffffff',
+                        'font-family': 'Inter, sans-serif', 'font-weight': '900', 'font-size': '15', 'letter-spacing': '4'
+                    });
+                    lbl.textContent = `${tr.label.toUpperCase()}`;
+                    trainBodyLayer.appendChild(lbl);
+
+                    for (let x = 80; x <= 760; x += 85) {
+                        trainBodyLayer.appendChild(createSvgElement('rect', {
+                            x, y: '274', width: '64', height: '42', rx: '7',
+                            fill: state.isNight ? 'url(#windowNightGlowGrad)' : '#1e293b',
+                            stroke: state.isNight ? '#fef08a' : '#64748b', 'stroke-width': '2'
+                        }));
+                    }
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 852,266 L 928,266 C 942,286 948,312 948,334 L 852,334 Z',
+                        fill: 'url(#cockpitGlassGrad)', stroke: '#475569', 'stroke-width': '2'
+                    }));
+                } else if (tr.style === 'locomotive') {
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 75,244 L 870,244 C 912,244 946,278 954,326 L 954,414 L 75,414 Z',
+                        fill: tr.bodyFill, stroke: '#64748b', 'stroke-width': '2.5'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '76', y: '352', width: '877', height: '22',
+                        fill: tr.accent
+                    }));
+                    for (let lx = 130; lx <= 660; lx += 130) {
+                        trainBodyLayer.appendChild(createSvgElement('rect', {
+                            x: lx, y: '268', width: '92', height: '56', rx: '4',
+                            fill: '#94a3b8', stroke: '#475569', 'stroke-width': '1.5'
+                        }));
+                    }
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '815', y: '272', width: '106', height: '52', rx: '8',
+                        fill: 'url(#cockpitGlassGrad)', stroke: '#475569', 'stroke-width': '2'
+                    }));
+                    const lbl = createSvgElement('text', {
+                        x: '460', y: '368', fill: '#ffffff',
+                        'font-family': 'Inter, sans-serif', 'font-weight': '900', 'font-size': '15', 'letter-spacing': '3'
+                    });
+                    lbl.textContent = `${tr.label.toUpperCase()} • РЖД`;
+                    trainBodyLayer.appendChild(lbl);
+                } else if (tr.style === 'steam') {
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '760', y: '248', width: '145', height: '166', rx: '14',
+                        fill: '#1e293b', stroke: '#475569', 'stroke-width': '2.5'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '788', y: '274', width: '44', height: '42', rx: '5',
+                        fill: state.isNight ? 'url(#windowNightGlowGrad)' : '#334155',
+                        stroke: '#94a3b8', 'stroke-width': '2'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '844', y: '274', width: '44', height: '42', rx: '5',
+                        fill: state.isNight ? 'url(#windowNightGlowGrad)' : '#334155',
+                        stroke: '#94a3b8', 'stroke-width': '2'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '185', y: '274', width: '578', height: '112', rx: '18',
+                        fill: '#0f172a', stroke: '#475569', 'stroke-width': '2.5'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '220', y: '214', width: '46', height: '64', rx: '6',
+                        fill: '#1e293b', stroke: '#64748b', 'stroke-width': '2'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('ellipse', {
+                        cx: '243', cy: '214', rx: '25', ry: '6', fill: tr.accent
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('path', {
+                        d: 'M 175,386 L 915,386 L 915,414 L 175,414 Z',
+                        fill: tr.accent
+                    }));
+                    const lbl = createSvgElement('text', {
+                        x: '475', y: '342', fill: '#fbbf24',
+                        'font-family': 'Inter, sans-serif', 'font-weight': '900', 'font-size': '16', 'letter-spacing': '4'
+                    });
+                    lbl.textContent = `П36 • ${tr.label.toUpperCase()}`;
+                    trainBodyLayer.appendChild(lbl);
+                } else {
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '230', y: '266', width: '610', height: '146', rx: '16',
+                        fill: tr.bodyFill, stroke: '#92400e', 'stroke-width': '2.5'
+                    }));
+                    trainBodyLayer.appendChild(createSvgElement('rect', {
+                        x: '232', y: '356', width: '606', height: '16',
+                        fill: tr.darkAccent
+                    }));
+                    for (let dx = 270; dx <= 690; dx += 105) {
+                        trainBodyLayer.appendChild(createSvgElement('rect', {
+                            x: dx, y: '288', width: '74', height: '42', rx: '6',
+                            fill: state.isNight ? 'url(#windowNightGlowGrad)' : '#1e293b',
+                            stroke: '#78350f', 'stroke-width': '2'
+                        }));
+                    }
+                    const lbl = createSvgElement('text', {
+                        x: '535', y: '368', fill: '#ffffff',
+                        'font-family': 'Inter, sans-serif', 'font-weight': '900', 'font-size': '14', 'letter-spacing': '3'
+                    });
+                    lbl.textContent = `${tr.label.toUpperCase()}`;
+                    trainBodyLayer.appendChild(lbl);
+                }
+
+                if (trainHandrailsGroup) {
+                    const handrailY = tr.style === 'steam' ? 350 : 334;
+                    trainHandrailsGroup.setAttribute('transform', `translate(0, ${handrailY - 334})`);
+                }
+            }
+
+            function renderTrainSelectorButtons() {
+                if (!trainSelectorRow) return;
+                trainSelectorRow.innerHTML = '';
+
+                const allOptions = [
+                    ...RUSSIAN_TRAINS,
+                    { id: 'custom', label: customTrainConfig.label, isCustom: true }
+                ];
+
+                allOptions.forEach(opt => {
+                    const active = state.trainId === opt.id;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = active
+                        ? 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white border border-rose-400 ring-2 ring-rose-300/60 transition active:scale-95 shadow'
+                        : 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95';
+                    btn.textContent = opt.isCustom ? `🛠️ ${opt.label} (Свой)` : `🚆 ${opt.label}`;
+                    btn.addEventListener('click', () => {
+                        state.trainId = opt.id;
+                        if (customTrainBuilder) {
+                            customTrainBuilder.classList.toggle('hidden', opt.id !== 'custom');
+                        }
+                        renderTrainSelectorButtons();
+                        renderTrainSilhouette();
+                        triggerPugSpeech('auto');
+                    });
+                    trainSelectorRow.appendChild(btn);
+                });
+
+                const plusBtn = document.createElement('button');
+                plusBtn.type = 'button';
+                plusBtn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/50 transition active:scale-95';
+                plusBtn.textContent = '+ Свой поезд';
+                plusBtn.addEventListener('click', () => {
+                    state.trainId = 'custom';
+                    if (customTrainBuilder) customTrainBuilder.classList.remove('hidden');
+                    renderTrainSelectorButtons();
+                    renderTrainSilhouette();
+                });
+                trainSelectorRow.appendChild(plusBtn);
+            }
+
+            if (customTrainColorInput && customTrainColorHex) {
+                customTrainColorInput.addEventListener('input', (e) => {
+                    customTrainColorHex.textContent = e.target.value.toUpperCase();
+                });
+            }
+
+            if (applyCustomTrainBtn) {
+                applyCustomTrainBtn.addEventListener('click', () => {
+                    const rawName = (customTrainNameInput?.value || '').trim() || 'Свой поезд';
+                    const rawStyle = customTrainStyleSelect?.value || 'highspeed';
+                    const rawColor = customTrainColorInput?.value || '#06b6d4';
+                    const parsedMax = Math.max(40, Math.min(350, Number(customTrainMaxSpeedInput?.value) || 220));
+
+                    customTrainConfig = {
+                        id: 'custom',
+                        label: rawName,
+                        badge: 'СВОЙ ПОЕЗД',
+                        subtitle: `Пользовательский состав • Макс. ${parsedMax} км/ч`,
+                        style: rawStyle,
+                        accent: rawColor,
+                        darkAccent: '#0f172a',
+                        bodyFill: rawStyle === 'steam' ? '#1e293b' : '#f8fafc',
+                        maxSpeed: parsedMax,
+                        hasPantograph: rawStyle !== 'steam' && rawStyle !== 'dresina',
+                        hasWires: rawStyle !== 'steam' && rawStyle !== 'dresina',
+                        soundProfile: rawStyle === 'steam' ? 'steam' : (rawStyle === 'dresina' ? 'dresina' : 'electric')
+                    };
+
+                    state.trainId = 'custom';
+                    renderTrainSelectorButtons();
+                    renderTrainSilhouette();
+                    triggerPugSpeech('auto');
+                });
+            }
+
+            // --- 8. ОКРУЖЕНИЕ И ЛОКАЦИИ (ГОРОД, ТАЙГА, ПРИГОРОД, ЛЕС) ---
+            const starsData = [];
+            if (layerStars) {
+                layerStars.innerHTML = '';
+                for (let i = 0; i < 65; i++) {
+                    const cx = Math.random() * 1200;
+                    const cy = 15 + Math.random() * 240;
+                    const r = 0.8 + Math.random() * 1.8;
+                    const star = createSvgElement('circle', {
+                        cx: cx.toFixed(1), cy: cy.toFixed(1), r: r.toFixed(1),
+                        fill: i % 5 === 0 ? '#bae6fd' : '#ffffff',
+                        opacity: (0.4 + Math.random() * 0.6).toFixed(2)
+                    });
+                    layerStars.appendChild(star);
+                    starsData.push({ el: star, phase: Math.random() * Math.PI * 2 });
+                }
+            }
+
+            const cloudsData = [];
+            if (layerClouds) {
+                layerClouds.innerHTML = '';
+                for (let i = 0; i < 6; i++) {
+                    const x = i * 240 + Math.random() * 80;
+                    const y = 45 + Math.random() * 85;
+                    const scale = 0.7 + Math.random() * 0.6;
+                    const g = createSvgElement('g', { transform: `translate(${x}, ${y}) scale(${scale})`, opacity: '0.9' });
+                    g.appendChild(createSvgElement('circle', { cx: '0', cy: '0', r: '26', fill: '#ffffff' }));
+                    g.appendChild(createSvgElement('circle', { cx: '24', cy: '-6', r: '32', fill: '#ffffff' }));
+                    g.appendChild(createSvgElement('circle', { cx: '52', cy: '2', r: '24', fill: '#ffffff' }));
+                    g.appendChild(createSvgElement('rect', { x: '-16', y: '4', width: '82', height: '22', rx: '11', fill: '#ffffff' }));
+                    layerClouds.appendChild(g);
+                    cloudsData.push({ el: g, x, y, scale, width: 1450 });
+                }
+            }
+
+            const farHillsData = [];
+            if (layerFarHills) {
+                layerFarHills.innerHTML = '';
+                for (let i = 0; i < 2; i++) {
+                    const x = i * 1200;
+                    const path = createSvgElement('path', {
+                        d: 'M 0,445 L 0,330 Q 180,250 380,315 T 780,295 T 1200,330 L 1200,445 Z',
+                        fill: 'url(#hillFarGrad)',
+                        transform: `translate(${x}, 0)`
+                    });
+                    layerFarHills.appendChild(path);
+                    farHillsData.push({ el: path, x, width: 2400 });
+                }
+            }
+
+            const cityData = [];
+            if (layerCityHorizon) {
+                layerCityHorizon.innerHTML = '';
+                for (let b = 0; b < 24; b++) {
+                    const bx = b * 65 + Math.random() * 15;
+                    const bw = 28 + Math.random() * 28;
+                    const bh = 35 + Math.random() * 65;
+                    const by = 376 - bh;
+                    const g = createSvgElement('g', { transform: `translate(${bx}, ${by})` });
+                    g.appendChild(createSvgElement('rect', { x: '0', y: '0', width: bw, height: bh + 5, rx: '2', fill: '#090d16' }));
+                    for (let wy = 6; wy < bh - 8; wy += 10) {
+                        for (let wx = 5; wx < bw - 6; wx += 9) {
+                            if (Math.random() > 0.45) {
+                                g.appendChild(createSvgElement('rect', {
+                                    x: wx, y: wy, width: '3.5', height: '4.5',
+                                    fill: Math.random() > 0.3 ? '#fef08a' : '#38bdf8',
+                                    opacity: (0.45 + Math.random() * 0.5).toFixed(2)
+                                }));
+                            }
+                        }
+                    }
+                    layerCityHorizon.appendChild(g);
+                    cityData.push({ el: g, x: bx, y: by, width: 1560 });
+                }
+            }
+
+            const meadowBase = createSvgElement('rect', { x: '0', y: '375', width: '1200', height: '72', fill: 'url(#hillNearGrad)' });
+            const locationItems = [];
+
+            function rebuildLocationScene() {
+                if (!layerTrees || !layerLocationProps) return;
+                layerTrees.innerHTML = '';
+                layerLocationProps.innerHTML = '';
+                layerTrees.appendChild(meadowBase);
+                locationItems.length = 0;
+
+                const loc = state.location;
+
+                if (loc === 'forest') {
+                    meadowBase.setAttribute('fill', state.isNight ? 'url(#hillNearNightGrad)' : 'url(#hillNearGrad)');
+                    for (let i = 0; i < 16; i++) {
+                        const x = i * 95 + Math.random() * 35;
+                        const isBirch = i % 2 === 0;
+                        const scale = 0.75 + Math.random() * 0.45;
+                        const y = 385 + (scale - 0.75) * 35;
+                        const g = createSvgElement('g', { transform: `translate(${x}, ${y}) scale(${scale})` });
+
+                        if (isBirch) {
+                            g.appendChild(createSvgElement('rect', { x: '-4', y: '-85', width: '8', height: '85', rx: '3', fill: state.isNight ? '#cbd5e1' : '#f8fafc' }));
+                            g.appendChild(createSvgElement('rect', { x: '-4', y: '-65', width: '5', height: '3', fill: '#1e293b' }));
+                            g.appendChild(createSvgElement('rect', { x: '0', y: '-45', width: '4', height: '3', fill: '#1e293b' }));
+                            g.appendChild(createSvgElement('rect', { x: '-4', y: '-25', width: '5', height: '3', fill: '#1e293b' }));
+                            g.appendChild(createSvgElement('circle', { cx: '0', cy: '-95', r: '28', fill: state.isNight ? '#065f46' : '#22c55e' }));
+                            g.appendChild(createSvgElement('circle', { cx: '-16', cy: '-80', r: '20', fill: state.isNight ? '#047857' : '#4ade80' }));
+                            g.appendChild(createSvgElement('circle', { cx: '16', cy: '-82', r: '21', fill: state.isNight ? '#064e3b' : '#16a34a' }));
+                        } else {
+                            g.appendChild(createSvgElement('rect', { x: '-5', y: '-20', width: '10', height: '20', fill: '#78350f' }));
+                            g.appendChild(createSvgElement('polygon', { points: '0,-115 -26,-65 26,-65', fill: state.isNight ? '#064e3b' : '#15803d' }));
+                            g.appendChild(createSvgElement('polygon', { points: '0,-90 -32,-38 32,-38', fill: state.isNight ? '#022c22' : '#166534' }));
+                            g.appendChild(createSvgElement('polygon', { points: '0,-62 -38,-14 38,-14', fill: state.isNight ? '#052e16' : '#14532d' }));
+                        }
+                        layerTrees.appendChild(g);
+                        locationItems.push({ el: g, x, y, scale, width: 1520, speedFactor: 0.52 });
+                    }
+                } else if (loc === 'taiga') {
+                    meadowBase.setAttribute('fill', state.isNight ? '#022c22' : '#15803d');
+                    for (let i = 0; i < 22; i++) {
+                        const x = i * 70 + Math.random() * 25;
+                        const scale = 0.85 + Math.random() * 0.65;
+                        const y = 392 + (scale - 0.85) * 28;
+                        const g = createSvgElement('g', { transform: `translate(${x}, ${y}) scale(${scale})` });
+                        g.appendChild(createSvgElement('rect', { x: '-5', y: '-18', width: '10', height: '18', fill: '#451a03' }));
+                        const c1 = state.isNight ? '#022c22' : '#14532d';
+                        const c2 = state.isNight ? '#064e3b' : '#166534';
+                        const c3 = state.isNight ? '#065f46' : '#15803d';
+                        g.appendChild(createSvgElement('polygon', { points: '0,-138 -24,-85 24,-85', fill: c3 }));
+                        g.appendChild(createSvgElement('polygon', { points: '0,-112 -30,-56 30,-56', fill: c2 }));
+                        g.appendChild(createSvgElement('polygon', { points: '0,-84 -36,-28 36,-28', fill: c1 }));
+                        g.appendChild(createSvgElement('polygon', { points: '0,-56 -42,-6 42,-6', fill: c1 }));
+                        layerTrees.appendChild(g);
+                        locationItems.push({ el: g, x, y, scale, width: 1540, speedFactor: 0.54 });
+                    }
+                    for (let r = 0; r < 8; r++) {
+                        const rx = r * 200 + 40;
+                        const ry = 434;
+                        const rock = createSvgElement('ellipse', {
+                            cx: '0', cy: '0', rx: '24', ry: '11',
+                            fill: state.isNight ? '#334155' : '#64748b',
+                            transform: `translate(${rx}, ${ry})`
+                        });
+                        layerLocationProps.appendChild(rock);
+                        locationItems.push({ el: rock, x: rx, y: ry, scale: 1, width: 1600, speedFactor: 0.78 });
+                    }
+                } else if (loc === 'city') {
+                    meadowBase.setAttribute('fill', state.isNight ? '#0f172a' : '#64748b');
+                    for (let i = 0; i < 12; i++) {
+                        const x = i * 135;
+                        const bw = 72 + (i % 3) * 24;
+                        const bh = 115 + ((i * 37) % 120);
+                        const y = 395;
+                        const g = createSvgElement('g', { transform: `translate(${x}, ${y})` });
+
+                        const wallColor = i % 2 === 0
+                            ? (state.isNight ? '#1e293b' : '#94a3b8')
+                            : (state.isNight ? '#0f172a' : '#cbd5e1');
+                        g.appendChild(createSvgElement('rect', {
+                            x: '0', y: -bh, width: bw, height: bh, rx: '4',
+                            fill: wallColor, stroke: '#475569', 'stroke-width': '1.5'
+                        }));
+
+                        for (let wy = -bh + 14; wy < -18; wy += 18) {
+                            for (let wx = 10; wx < bw - 14; wx += 16) {
+                                const lit = state.isNight
+                                    ? ((i + wx + wy) % 3 !== 0)
+                                    : ((i + wx) % 4 === 0);
+                                g.appendChild(createSvgElement('rect', {
+                                    x: wx, y: wy, width: '9', height: '11', rx: '1.5',
+                                    fill: lit ? (state.isNight ? '#fde047' : '#e0f2fe') : '#334155',
+                                    opacity: lit ? '0.92' : '0.45'
+                                }));
+                            }
+                        }
+                        layerTrees.appendChild(g);
+                        locationItems.push({ el: g, x, y, scale: 1, width: 1620, speedFactor: 0.48 });
+                    }
+                } else if (loc === 'suburb') {
+                    meadowBase.setAttribute('fill', state.isNight ? '#064e3b' : '#86efac');
+                    for (let i = 0; i < 8; i++) {
+                        const x = i * 210 + 25;
+                        const y = 392;
+                        const g = createSvgElement('g', { transform: `translate(${x}, ${y})` });
+                        const roofColors = ['#dc2626', '#2563eb', '#d97706', '#7c3aed'];
+                        const roof = roofColors[i % roofColors.length];
+
+                        g.appendChild(createSvgElement('rect', {
+                            x: '-42', y: '-52', width: '84', height: '52', rx: '3',
+                            fill: state.isNight ? '#334155' : '#fef3c7', stroke: '#92400e', 'stroke-width': '1.5'
+                        }));
+                        g.appendChild(createSvgElement('polygon', {
+                            points: '0,-86 -52,-50 52,-50', fill: roof
+                        }));
+                        g.appendChild(createSvgElement('rect', { x: '-28', y: '-26', width: '14', height: '26', fill: '#78350f' }));
+                        g.appendChild(createSvgElement('rect', {
+                            x: '4', y: '-34', width: '22', height: '18', rx: '2',
+                            fill: state.isNight ? '#fde047' : '#bae6fd', stroke: '#475569', 'stroke-width': '1.5'
+                        }));
+                        g.appendChild(createSvgElement('rect', { x: '62', y: '-24', width: '5', height: '24', fill: '#78350f' }));
+                        g.appendChild(createSvgElement('circle', { cx: '64', cy: '-34', r: '18', fill: state.isNight ? '#065f46' : '#22c55e' }));
+                        layerTrees.appendChild(g);
+                        locationItems.push({ el: g, x, y, scale: 1, width: 1680, speedFactor: 0.56 });
+                    }
+                    for (let f = 0; f < 32; f++) {
+                        const fx = f * 48;
+                        const fy = 434;
+                        const fencePost = createSvgElement('rect', {
+                            x: '0', y: '-14', width: '6', height: '14', rx: '1',
+                            fill: state.isNight ? '#94a3b8' : '#fde68a',
+                            transform: `translate(${fx}, ${fy})`
+                        });
+                        layerLocationProps.appendChild(fencePost);
+                        locationItems.push({ el: fencePost, x: fx, y: fy, scale: 1, width: 1536, speedFactor: 0.82 });
+                    }
+                }
+            }
+
+            const polesData = [];
+            const poleNightLights = [];
+            if (layerPoles) {
+                layerPoles.innerHTML = '';
+                for (let i = 0; i < 4; i++) {
+                    const x = i * 400;
+                    const g = createSvgElement('g', { transform: `translate(${x}, 0)` });
+                    g.appendChild(createSvgElement('rect', { x: '-5', y: '92', width: '10', height: '355', fill: '#94a3b8' }));
+                    g.appendChild(createSvgElement('rect', { x: '-5', y: '92', width: '3', height: '355', fill: '#cbd5e1' }));
+                    g.appendChild(createSvgElement('line', { x1: '0', y1: '102', x2: '38', y2: '115', stroke: '#475569', 'stroke-width': '3' }));
+                    g.appendChild(createSvgElement('line', { x1: '0', y1: '132', x2: '38', y2: '115', stroke: '#475569', 'stroke-width': '3' }));
+
+                    const lampGroup = createSvgElement('g', { opacity: '0' });
+                    lampGroup.appendChild(createSvgElement('circle', { cx: '12', cy: '155', r: '6', fill: '#fef9c3', filter: 'url(#neonGlow)' }));
+                    const lightTrail = createSvgElement('rect', { x: '12', y: '151', width: '35', height: '8', rx: '4', fill: '#fde047', opacity: '0.65' });
+                    lampGroup.appendChild(lightTrail);
+                    g.appendChild(lampGroup);
+                    poleNightLights.push({ group: lampGroup, trail: lightTrail });
+
+                    layerPoles.appendChild(g);
+                    polesData.push({ el: g, x, width: 1600 });
+                }
+            }
+
+            const signalsData = [];
+            if (layerSignals) {
+                layerSignals.innerHTML = '';
+                for (let i = 0; i < 2; i++) {
+                    const x = 350 + i * 750;
+                    const g = createSvgElement('g', { transform: `translate(${x}, 355)` });
+                    g.appendChild(createSvgElement('rect', { x: '-2.5', y: '0', width: '5', height: '92', fill: '#cbd5e1' }));
+                    g.appendChild(createSvgElement('rect', { x: '-8', y: '-14', width: '16', height: '34', rx: '7', fill: '#0f172a', stroke: '#475569', 'stroke-width': '1.5' }));
+                    g.appendChild(createSvgElement('circle', { cx: '0', cy: '-4', r: '4', fill: '#334155' }));
+                    const greenSignal = createSvgElement('circle', { cx: '0', cy: '10', r: '4.5', fill: '#22c55e', filter: 'url(#neonGlow)' });
+                    g.appendChild(greenSignal);
+                    layerSignals.appendChild(g);
+                    signalsData.push({ el: g, x, width: 1500 });
+                }
+            }
+
+            const sleepersData = [];
+            if (layerSleepers) {
+                layerSleepers.innerHTML = '';
+                for (let i = 0; i < 32; i++) {
+                    const x = i * 40;
+                    const rect = createSvgElement('rect', {
+                        x: '0', y: '466', width: '22', height: '12', rx: '2', fill: '#334155',
+                        transform: `translate(${x}, 0)`
+                    });
+                    layerSleepers.appendChild(rect);
+                    sleepersData.push({ el: rect, x, width: 1280 });
+                }
+            }
+
+            const windLinesData = [];
+            if (layerWindLines) {
+                layerWindLines.innerHTML = '';
+                for (let i = 0; i < 24; i++) {
+                    const x = Math.random() * 1300;
+                    const y = 55 + Math.random() * 385;
+                    const len = 60 + Math.random() * 165;
+                    const isAccent = i % 4 === 0;
+                    const line = createSvgElement('line', {
+                        x1: '0', y1: '0', x2: len, y2: '0',
+                        stroke: isAccent ? '#38bdf8' : '#ffffff',
+                        'stroke-width': (1.4 + Math.random() * 2.2).toFixed(1),
+                        'stroke-linecap': 'round',
+                        opacity: '0',
+                        transform: `translate(${x}, ${y})`
+                    });
+                    layerWindLines.appendChild(line);
+                    windLinesData.push({ el: line, x, y, len, isAccent, speedMult: 0.85 + Math.random() * 0.55 });
+                }
+            }
+
+            // --- 9. ЭКИПАЖ ИЗ 6 СЛОТОВ (МОПСЫ И ВЫБИТЫЕ ПОРОДЫ СОБАК + АКСЕССУАРЫ) ---
+            const CREW_SLOTS = [
+                { id: 0, defaultName: 'Венсус-Мопс', outfit: 'bomber',   x: 795, y: 326, scale: 1.0,  outfitPrimary: '#e11d48', outfitSecondary: '#fef08a', collarColor: '#f43f5e', hasGoggles: true,  breedId: 'pug_classic' },
+                { id: 1, defaultName: 'Пончик',       outfit: 'hoodie',   x: 678, y: 332, scale: 0.84, outfitPrimary: '#0284c7', outfitSecondary: '#7dd3fc', collarColor: '#38bdf8', hasGoggles: true,  breedId: 'pug_classic' },
+                { id: 2, defaultName: 'Батон',        outfit: 'sweater',  x: 568, y: 330, scale: 0.82, outfitPrimary: '#d97706', outfitSecondary: '#fef3c7', collarColor: '#f59e0b', hasGoggles: false, breedId: 'pug_classic' },
+                { id: 3, defaultName: 'Бублик',       outfit: 'raincoat', x: 418, y: 330, scale: 0.84, outfitPrimary: '#eab308', outfitSecondary: '#fef08a', collarColor: '#22c55e', hasGoggles: true,  breedId: 'pug_classic' },
+                { id: 4, defaultName: 'Пельмень',     outfit: 'vest',     x: 268, y: 330, scale: 0.80, outfitPrimary: '#7c3aed', outfitSecondary: '#ddd6fe', collarColor: '#a855f7', hasGoggles: false, breedId: 'pug_classic' },
+                { id: 5, defaultName: 'Хвостик',      outfit: 'pilot',    x: 122, y: 330, scale: 0.78, outfitPrimary: '#059669', outfitSecondary: '#f97316', collarColor: '#fb7185', hasGoggles: true,  breedId: 'pug_classic' }
+            ];
+
+            function getBreedSpec(breedId) {
+                return DOG_BREEDS.find(b => b.id === breedId) || DOG_BREEDS[0];
+            }
+
+            function getSlotDisplayName(slot) {
+                const br = getBreedSpec(slot.breedId);
+                if (slot.breedId === 'pug_classic') return slot.defaultName;
+                return `${br.name} #${slot.id + 1}`;
+            }
+
+            function buildCrewMemberSvg(slot) {
+                const br = getBreedSpec(slot.breedId);
+                const root = createSvgElement('g', { transform: `translate(${slot.x}, ${slot.y}) scale(${slot.scale})` });
+                const recoilWrap = createSvgElement('g', { transform: 'translate(0, 0) rotate(0)' });
+                const bodyGroup = createSvgElement('g', { transform: 'rotate(0)' });
+
+                const tailPath = br.tailCurl
+                    ? 'M -112,24 C -132,12 -136,-6 -120,-8 C -108,-10 -106,6 -116,10'
+                    : 'M -110,24 L -142,8 L -134,20 Z';
+                const tail = br.tailCurl
+                    ? createSvgElement('path', { d: tailPath, fill: 'none', stroke: br.furMid, 'stroke-width': '8.5', 'stroke-linecap': 'round' })
+                    : createSvgElement('polygon', { points: '-110,24 -144,6 -132,22', fill: br.furMid });
+
+                const backLegFar = createSvgElement('path', {
+                    d: 'M -92,38 L -128,48 C -135,50 -138,42 -131,38 L -98,26 Z',
+                    fill: br.furBot
+                });
+
+                const backLegNearGroup = createSvgElement('g', { transform: 'translate(-92, 36) rotate(0)' });
+                const backLegNear = createSvgElement('path', {
+                    d: 'M 4,4 L -32,19 C -40,22 -44,13 -36,8 L -2,-6 Z',
+                    fill: slot.outfit === 'bomber' || slot.outfit === 'pilot' ? slot.outfitPrimary : br.furMid,
+                    stroke: br.furBot, 'stroke-width': '1.8'
+                });
+                const pawDot = createSvgElement('circle', { cx: '-37', cy: '14', r: '3.5', fill: br.mask });
+                backLegNearGroup.appendChild(backLegNear);
+                backLegNearGroup.appendChild(pawDot);
+
+                const torso = createSvgElement('path', {
+                    d: 'M -10,12 C -42,6 -82,12 -106,26 C -116,32 -112,46 -96,47 C -68,49 -35,44 -8,36 Z',
+                    fill: br.furMid, stroke: br.furBot, 'stroke-width': '2'
+                });
+
+                const outfitLayer = createSvgElement('g', {});
+                if (slot.outfit === 'bomber') {
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -14,13 C -42,9 -76,13 -96,24 L -94,45 C -68,47 -38,43 -12,35 Z',
+                        fill: slot.outfitPrimary, stroke: '#0f172a', 'stroke-width': '1.4'
+                    }));
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -18,24 L -92,32', fill: 'none', stroke: slot.outfitSecondary, 'stroke-width': '3'
+                    }));
+                } else if (slot.outfit === 'hoodie') {
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -14,12 C -44,8 -80,14 -98,25 L -96,46 C -68,48 -38,43 -12,35 Z',
+                        fill: slot.outfitPrimary, stroke: '#0369a1', 'stroke-width': '1.6'
+                    }));
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -14,14 C -32,0 -52,2 -58,16 C -42,18 -26,18 -14,18 Z',
+                        fill: slot.outfitSecondary, stroke: '#0284c7', 'stroke-width': '1.4'
+                    }));
+                } else if (slot.outfit === 'sweater') {
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -14,13 C -42,9 -76,13 -96,24 L -94,45 C -68,47 -38,43 -12,35 Z',
+                        fill: slot.outfitPrimary, stroke: '#92400e', 'stroke-width': '1.5'
+                    }));
+                    outfitLayer.appendChild(createSvgElement('path', { d: 'M -28,12 L -28,41', stroke: slot.outfitSecondary, 'stroke-width': '4' }));
+                    outfitLayer.appendChild(createSvgElement('path', { d: 'M -48,13 L -48,44', stroke: slot.outfitSecondary, 'stroke-width': '4' }));
+                    outfitLayer.appendChild(createSvgElement('path', { d: 'M -68,16 L -68,46', stroke: slot.outfitSecondary, 'stroke-width': '4' }));
+                } else if (slot.outfit === 'raincoat') {
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -12,11 C -46,6 -84,12 -106,26 C -114,32 -110,45 -94,47 C -66,49 -36,44 -10,36 Z',
+                        fill: slot.outfitPrimary, 'fill-opacity': '0.92', stroke: '#ca8a04', 'stroke-width': '1.8'
+                    }));
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -16,28 L -98,36', fill: 'none', stroke: '#f8fafc', 'stroke-width': '2.5', 'stroke-dasharray': '6 4'
+                    }));
+                } else if (slot.outfit === 'vest') {
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -14,13 C -36,10 -62,13 -76,22 L -74,44 C -54,46 -32,42 -12,35 Z',
+                        fill: slot.outfitPrimary, stroke: '#5b21b6', 'stroke-width': '1.6'
+                    }));
+                    outfitLayer.appendChild(createSvgElement('polygon', {
+                        points: '-12,14 -34,24 -12,36', fill: slot.outfitSecondary, stroke: '#6d28d9', 'stroke-width': '1.2'
+                    }));
+                } else {
+                    outfitLayer.appendChild(createSvgElement('path', {
+                        d: 'M -14,13 C -42,9 -76,13 -96,24 L -94,45 C -68,47 -38,43 -12,35 Z',
+                        fill: slot.outfitPrimary, stroke: '#064e3b', 'stroke-width': '1.6'
+                    }));
+                    outfitLayer.appendChild(createSvgElement('rect', {
+                        x: '-62', y: '22', width: '24', height: '10', rx: '2', fill: slot.outfitSecondary
+                    }));
+                }
+
+                const crease1 = createSvgElement('path', {
+                    d: 'M -45,13 Q -42,22 -47,28',
+                    fill: 'none', stroke: br.furBot, 'stroke-width': '2', 'stroke-linecap': 'round', opacity: '0.65'
+                });
+                const crease2 = createSvgElement('path', {
+                    d: 'M -62,15 Q -59,23 -64,29',
+                    fill: 'none', stroke: br.furBot, 'stroke-width': '2', 'stroke-linecap': 'round', opacity: '0.65'
+                });
+
+                const scarf = createSvgElement('path', {
+                    d: 'M -14,16 Q -55,8 -98,16 Q -125,21 -148,14 L -145,26 Q -120,31 -94,25 Q -54,18 -14,27 Z',
+                    fill: slot.collarColor, stroke: '#0f172a', 'stroke-opacity': '0.35', 'stroke-width': '1.4'
+                });
+                const collar = createSvgElement('path', {
+                    d: 'M -12,10 C -6,22 -6,32 -12,40',
+                    fill: 'none', stroke: slot.collarColor, 'stroke-width': '7', 'stroke-linecap': 'round'
+                });
+                const collarTag = createSvgElement('circle', {
+                    cx: '-10', cy: '43', r: '5.5', fill: '#fbbf24', stroke: '#b45309', 'stroke-width': '1.5'
+                });
+
+                bodyGroup.appendChild(tail);
+                bodyGroup.appendChild(backLegFar);
+                bodyGroup.appendChild(torso);
+                bodyGroup.appendChild(outfitLayer);
+                bodyGroup.appendChild(crease1);
+                bodyGroup.appendChild(crease2);
+                bodyGroup.appendChild(backLegNearGroup);
+                bodyGroup.appendChild(scarf);
+                bodyGroup.appendChild(collar);
+                bodyGroup.appendChild(collarTag);
+
+                const frontPawFar = createSvgElement('path', {
+                    d: 'M -4,26 L 26,20 C 33,19 35,27 28,29 L -2,34 Z',
+                    fill: br.furBot
+                });
+                const frontPawNear = createSvgElement('path', {
+                    d: 'M -6,31 L 24,22 C 32,20 35,29 27,32 L -4,40 Z',
+                    fill: br.furMid, stroke: br.furBot, 'stroke-width': '2'
+                });
+
+                const head = createSvgElement('g', { transform: 'translate(8, 6)' });
+                head.appendChild(createSvgElement('rect', {
+                    x: '-26', y: '-26', width: '54', height: '50', rx: '22',
+                    fill: br.furTop, stroke: br.furBot, 'stroke-width': '2.2'
+                }));
+                head.appendChild(createSvgElement('path', {
+                    d: 'M -4,-18 Q 8,-22 18,-17',
+                    fill: 'none', stroke: br.furBot, 'stroke-width': '2.5', 'stroke-linecap': 'round'
+                }));
+
+                const snoutW = Math.round(28 * br.snoutScale);
+                const snoutX = br.snoutScale > 1.05 ? 4 : 2;
+                head.appendChild(createSvgElement('path', {
+                    d: `M ${snoutX},-6 C ${snoutX + snoutW * 0.55},-9 ${snoutX + snoutW},-3 ${snoutX + snoutW},9 C ${snoutX + snoutW},20 ${snoutX + snoutW * 0.5},24 ${snoutX + 2},22 C -6,20 -8,8 ${snoutX},-6 Z`,
+                    fill: br.mask
+                }));
+
+                const tongue = createSvgElement('path', {
+                    d: 'M 12,15 C -2,18 -18,22 -30,19 C -36,18 -36,26 -28,27 C -14,29 2,24 14,20 Z',
+                    fill: 'url(#tongueGrad)', stroke: '#be123c', 'stroke-width': '1.5'
+                });
+                const tongueLine = createSvgElement('path', {
+                    d: 'M 8,18 Q -10,22 -26,23',
+                    fill: 'none', stroke: '#be123c', 'stroke-width': '1.2', 'stroke-linecap': 'round'
+                });
+                const cheek = createSvgElement('path', {
+                    d: 'M 8,8 C 2,12 -10,16 -16,13 C -21,11 -18,20 -8,22 C 2,23 12,18 16,13 Z',
+                    fill: '#2c2219', stroke: '#1c1510', 'stroke-width': '1.5'
+                });
+
+                head.appendChild(tongue);
+                head.appendChild(tongueLine);
+                head.appendChild(cheek);
+
+                const noseX = Math.min(34, snoutX + snoutW - 4);
+                head.appendChild(createSvgElement('ellipse', { cx: String(noseX), cy: '2', rx: '6.5', ry: '5', fill: '#0f172a' }));
+                head.appendChild(createSvgElement('ellipse', { cx: String(noseX + 2), cy: '0.5', rx: '2.5', ry: '1.3', fill: '#ffffff', opacity: '0.6' }));
+
+                const eyeFar = createSvgElement('g', { transform: 'translate(21, -7)' });
+                eyeFar.appendChild(createSvgElement('circle', { r: '6.5', fill: '#ffffff', stroke: '#1c1510', 'stroke-width': '1.5' }));
+                eyeFar.appendChild(createSvgElement('circle', { cx: '2', cy: '0', r: '4', fill: '#291d12' }));
+                eyeFar.appendChild(createSvgElement('circle', { cx: '3', cy: '-1.5', r: '1.5', fill: '#ffffff' }));
+
+                const eyeNear = createSvgElement('g', { transform: 'translate(7, -6)' });
+                eyeNear.appendChild(createSvgElement('circle', { r: '8.5', fill: '#ffffff', stroke: '#1c1510', 'stroke-width': '1.8' }));
+                eyeNear.appendChild(createSvgElement('circle', { cx: '2.5', cy: '0', r: '5.2', fill: '#291d12' }));
+                eyeNear.appendChild(createSvgElement('circle', { cx: '4', cy: '-2', r: '2', fill: '#ffffff' }));
+                const squint = createSvgElement('path', {
+                    d: 'M -8.5,0 A 8.5,8.5 0 0,1 8.5,0 Z', fill: br.furMid, opacity: '0'
+                });
+                eyeNear.appendChild(squint);
+
+                head.appendChild(eyeFar);
+                head.appendChild(eyeNear);
+
+                if (slot.hasGoggles) {
+                    const goggles = createSvgElement('g', {});
+                    goggles.appendChild(createSvgElement('path', { d: 'M -25,-8 L -2,-6', stroke: '#1e293b', 'stroke-width': '3.5' }));
+                    goggles.appendChild(createSvgElement('ellipse', { cx: '22', cy: '-7', rx: '6.5', ry: '7.5', fill: '#38bdf8', 'fill-opacity': '0.28', stroke: '#334155', 'stroke-width': '2.2' }));
+                    goggles.appendChild(createSvgElement('ellipse', { cx: '7', cy: '-6', rx: '9.5', ry: '10.5', fill: '#38bdf8', 'fill-opacity': '0.25', stroke: '#334155', 'stroke-width': '2.6' }));
+                    goggles.appendChild(createSvgElement('line', { x1: '2', y1: '-12', x2: '9', y2: '-2', stroke: '#ffffff', 'stroke-width': '2', 'stroke-linecap': 'round', opacity: '0.75' }));
+                    head.appendChild(goggles);
+                }
+
+                const earBack = createSvgElement('path', {
+                    d: 'M 4,-22 C -12,-34 -34,-30 -42,-18 C -46,-12 -32,-8 -14,-14 Z',
+                    fill: br.mask,
+                    transform: `scale(${br.earLen.toFixed(2)}, 1)`
+                });
+                const earFront = createSvgElement('path', {
+                    d: 'M -6,-20 C -22,-30 -46,-26 -56,-12 C -62,-4 -44,4 -22,-6 Z',
+                    fill: br.mask, stroke: '#0f0a07', 'stroke-width': '1.8',
+                    transform: `scale(${br.earLen.toFixed(2)}, 1)`
+                });
+                head.appendChild(earBack);
+                head.appendChild(earFront);
+
+                recoilWrap.appendChild(bodyGroup);
+                recoilWrap.appendChild(frontPawFar);
+                recoilWrap.appendChild(frontPawNear);
+                recoilWrap.appendChild(head);
+                root.appendChild(recoilWrap);
+
+                return {
+                    root, recoilWrap, bodyGroup, backLegNearGroup, head, earFront, earBack,
+                    tongue, tongueLine, cheek, scarf, tail, squint, collarTag,
+                    localRecoil: 0,
+                    localBrakeRecoil: 0,
+                    phaseOffset: slot.id * 1.15
+                };
+            }
+
+            function buildSafeLandedMemberSvg(slot, slotIndex) {
+                const br = getBreedSpec(slot.breedId);
+                const groundX = 110 + slotIndex * 185;
+                const groundY = 486;
+                const root = createSvgElement('g', {
+                    transform: `translate(${groundX}, ${groundY})`, opacity: '0'
+                });
+
+                const parachute = createSvgElement('g', { transform: 'translate(0, -68)', opacity: '1' });
+                parachute.appendChild(createSvgElement('path', {
+                    d: 'M -34,0 C -34,-26 34,-26 34,0 Z',
+                    fill: slot.outfitPrimary, stroke: '#ffffff', 'stroke-width': '1.5'
+                }));
+                parachute.appendChild(createSvgElement('line', { x1: '-32', y1: '0', x2: '-8', y2: '34', stroke: '#f8fafc', 'stroke-width': '1.2', 'stroke-dasharray': '3 2' }));
+                parachute.appendChild(createSvgElement('line', { x1: '32', y1: '0', x2: '8', y2: '34', stroke: '#f8fafc', 'stroke-width': '1.2', 'stroke-dasharray': '3 2' }));
+                root.appendChild(parachute);
+
+                root.appendChild(createSvgElement('ellipse', { cx: '0', cy: '4', rx: '28', ry: '6', fill: '#22c55e', opacity: '0.55' }));
+
+                const body = createSvgElement('g', { transform: 'translate(0, -14)' });
+                const wagTail = createSvgElement('path', {
+                    d: 'M -18,-2 C -28,-12 -26,-22 -18,-18',
+                    fill: 'none', stroke: br.furMid, 'stroke-width': '5', 'stroke-linecap': 'round'
+                });
+                body.appendChild(wagTail);
+                body.appendChild(createSvgElement('ellipse', { cx: '0', cy: '2', rx: '19', ry: '12', fill: br.furMid, stroke: br.furBot, 'stroke-width': '1.8' }));
+                body.appendChild(createSvgElement('path', { d: 'M -14,2 C -6,0 6,0 14,2 L 13,11 L -13,11 Z', fill: slot.outfitPrimary }));
+                body.appendChild(createSvgElement('rect', { x: '-14', y: '10', width: '7', height: '7', rx: '3', fill: br.furMid }));
+                body.appendChild(createSvgElement('rect', { x: '6', y: '10', width: '7', height: '7', rx: '3', fill: br.furMid }));
+
+                const head = createSvgElement('g', { transform: 'translate(10, -8)' });
+                head.appendChild(createSvgElement('circle', { r: '14', fill: br.furTop, stroke: br.furBot, 'stroke-width': '1.8' }));
+                head.appendChild(createSvgElement('ellipse', { cx: '5', cy: '3', rx: '9', ry: '7', fill: br.mask }));
+                head.appendChild(createSvgElement('ellipse', { cx: '9', cy: '1', rx: '3.5', ry: '2.5', fill: '#0f172a' }));
+                head.appendChild(createSvgElement('path', { d: 'M -3,-3 Q 0,-7 3,-3', fill: 'none', stroke: '#1c1510', 'stroke-width': '2', 'stroke-linecap': 'round' }));
+                head.appendChild(createSvgElement('path', { d: 'M 6,-2 Q 9,-6 12,-2', fill: 'none', stroke: '#1c1510', 'stroke-width': '2', 'stroke-linecap': 'round' }));
+                head.appendChild(createSvgElement('path', { d: 'M 5,8 Q 8,15 12,9 Z', fill: '#fb7185' }));
+                body.appendChild(head);
+
+                const badge = createSvgElement('g', { transform: 'translate(0, -34)' });
+                badge.appendChild(createSvgElement('rect', {
+                    x: '-34', y: '-9', width: '68', height: '16', rx: '8',
+                    fill: '#0f172a', 'fill-opacity': '0.88', stroke: '#34d399', 'stroke-width': '1.2'
+                }));
+                const txt = createSvgElement('text', {
+                    x: '0', y: '3', 'text-anchor': 'middle',
+                    'font-family': 'Inter, sans-serif', 'font-size': '8.5', 'font-weight': '800', fill: '#6ee7b7'
+                });
+                txt.textContent = 'ВСЁ НОРМ ✓';
+                badge.appendChild(txt);
+
+                root.appendChild(body);
+                root.appendChild(badge);
+
+                return {
+                    root, parachute, wagTail, badge,
+                    groundX, groundY,
+                    fallProgress: 0,
+                    startX: slot.x,
+                    startY: slot.y
+                };
+            }
+
+            const pugsState = CREW_SLOTS.map((slot, idx) => {
+                const trainSvg = buildCrewMemberSvg(slot);
+                if (trainPugsLayer) trainPugsLayer.appendChild(trainSvg.root);
+                const safeSvg = buildSafeLandedMemberSvg(slot, idx);
+                if (layerSafeLandedPugs) layerSafeLandedPugs.appendChild(safeSvg.root);
+                return { cfg: slot, trainSvg, safeSvg, onTrain: true, landed: false };
+            });
+
+            function rebuildCrewSlotSvg(slotIndex) {
+                const member = pugsState[slotIndex];
+                if (!member) return;
+                const wasVisible = member.trainSvg.root.getAttribute('opacity') !== '0';
+                const prevRecoil = member.trainSvg.localRecoil;
+                const prevBrake = member.trainSvg.localBrakeRecoil;
+
+                if (member.trainSvg.root.parentNode) {
+                    member.trainSvg.root.parentNode.removeChild(member.trainSvg.root);
+                }
+                if (member.safeSvg.root.parentNode) {
+                    member.safeSvg.root.parentNode.removeChild(member.safeSvg.root);
+                }
+
+                member.trainSvg = buildCrewMemberSvg(member.cfg);
+                member.trainSvg.localRecoil = prevRecoil;
+                member.trainSvg.localBrakeRecoil = prevBrake;
+                member.trainSvg.root.setAttribute('opacity', wasVisible && member.onTrain ? '1' : '0');
+                if (trainPugsLayer) trainPugsLayer.appendChild(member.trainSvg.root);
+
+                member.safeSvg = buildSafeLandedMemberSvg(member.cfg, slotIndex);
+                member.safeSvg.root.setAttribute('opacity', member.landed ? '1' : '0');
+                if (layerSafeLandedPugs) layerSafeLandedPugs.appendChild(member.safeSvg.root);
+            }
+
+            function refreshSlotSelectors() {
+                const selects = [equipSlotSelect, breedTargetSlotSelect];
+                selects.forEach(sel => {
+                    if (!sel) return;
+                    const currentVal = sel.value || '0';
+                    sel.innerHTML = '';
+                    pugsState.forEach((p, idx) => {
+                        const opt = document.createElement('option');
+                        opt.value = String(idx);
+                        opt.textContent = `Слот ${idx + 1}: ${getSlotDisplayName(p.cfg)}`;
+                        sel.appendChild(opt);
+                    });
+                    sel.value = currentVal;
+                });
+            }
+
+            function equipAccessoryToSlot(accId, slotIndex) {
+                const acc = ACCESSORY_ITEMS.find(a => a.id === accId);
+                const member = pugsState[slotIndex];
+                if (!acc || !member) return;
+                member.cfg.outfitPrimary = acc.primary;
+                member.cfg.outfitSecondary = acc.secondary;
+                member.cfg.collarColor = acc.collar;
+                member.cfg.hasGoggles = acc.hasGoggles;
+                rebuildCrewSlotSvg(slotIndex);
+                refreshSlotSelectors();
+                showToast(`🧥 Надет «${acc.name}» в слот ${slotIndex + 1}!`);
+            }
+
+            function applyBreedToSlot(breedId, slotIndex) {
+                const br = getBreedSpec(breedId);
+                const member = pugsState[slotIndex];
+                if (!br || !member) return;
+                member.cfg.breedId = br.id;
+                rebuildCrewSlotSvg(slotIndex);
+                refreshSlotSelectors();
+                updatePugCountersUi();
+                showToast(`🐾 Слот ${slotIndex + 1}: теперь ${br.name} (${RARITIES[br.rarity].label})!`);
+            }
+
+            function restoreAllPugsBreeds() {
+                pugsState.forEach((p, idx) => {
+                    p.cfg.breedId = 'pug_classic';
+                    rebuildCrewSlotSvg(idx);
+                });
+                refreshSlotSelectors();
+                updatePugCountersUi();
+                showToast('🐶 Все 6 слотов снова мопсы!');
+            }
+
+            if (restoreAllPugsBtn) {
+                restoreAllPugsBtn.addEventListener('click', restoreAllPugsBreeds);
+            }
+
+            // --- 10. КЕЙСЫ С РЕДКОСТЯМИ (АКСЕССУАРЫ И ПОРОДЫ СОБАК) ---
+            function rollWeightedItem(list) {
+                const weights = {
+                    common: 38,
+                    rare: 27,
+                    epic: 18,
+                    legendary: 11,
+                    mythic: 6
+                };
+                const total = list.reduce((acc, item) => acc + (weights[item.rarity] || 15), 0);
+                let r = Math.random() * total;
+                for (const item of list) {
+                    r -= (weights[item.rarity] || 15);
+                    if (r <= 0) return item;
+                }
+                return list[0];
+            }
+
+            function renderCaseDropUi(dropInfo) {
+                if (!caseDropBanner || !caseDropText || !caseDropActions) return;
+                caseDropActions.innerHTML = '';
+
+                if (!dropInfo) {
+                    caseDropText.textContent = '🎰 Откройте кейс аксессуаров или пород собак, чтобы испытать удачу!';
+                    return;
+                }
+
+                const rar = RARITIES[dropInfo.rarity] || RARITIES.common;
+                caseDropBanner.classList.remove('case-reveal-anim');
+                void caseDropBanner.offsetWidth;
+                caseDropBanner.classList.add('case-reveal-anim');
+
+                caseDropText.innerHTML = `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${rar.badgeClass} mr-1.5">${rar.label.toUpperCase()}</span>
+                    <span class="text-white font-extrabold">${dropInfo.name}</span>
+                    <span class="text-slate-400 text-xs ml-1">${dropInfo.isNew ? '(Новый трофей!)' : '(Уже в коллекции)'}</span>
+                `;
+
+                const applyBtn = document.createElement('button');
+                applyBtn.type = 'button';
+                applyBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition active:scale-95';
+                if (dropInfo.kind === 'accessory') {
+                    applyBtn.textContent = 'Надеть на выбранный слот';
+                    applyBtn.addEventListener('click', () => {
+                        const idx = Number(equipSlotSelect?.value || 0);
+                        equipAccessoryToSlot(dropInfo.id, idx);
+                    });
+                } else {
+                    applyBtn.textContent = 'Поставить в выбранный слот';
+                    applyBtn.addEventListener('click', () => {
+                        const idx = Number(breedTargetSlotSelect?.value || 0);
+                        applyBreedToSlot(dropInfo.id, idx);
+                    });
+                }
+                caseDropActions.appendChild(applyBtn);
+            }
+
+            function renderInventoryLists() {
+                if (unlockedAccessoriesList) {
+                    unlockedAccessoriesList.innerHTML = '';
+                    state.unlockedAccessories.forEach(accId => {
+                        const acc = ACCESSORY_ITEMS.find(a => a.id === accId);
+                        if (!acc) return;
+                        const rar = RARITIES[acc.rarity] || RARITIES.common;
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `px-2.5 py-1 rounded-xl text-[11px] font-bold border ${rar.badgeClass} hover:brightness-110 transition active:scale-95`;
+                        btn.textContent = `${acc.name} • ${rar.label}`;
+                        btn.addEventListener('click', () => {
+                            const idx = Number(equipSlotSelect?.value || 0);
+                            equipAccessoryToSlot(acc.id, idx);
+                        });
+                        unlockedAccessoriesList.appendChild(btn);
+                    });
+                }
+
+                if (unlockedBreedsList) {
+                    unlockedBreedsList.innerHTML = '';
+                    state.unlockedBreeds.forEach(brId => {
+                        const br = DOG_BREEDS.find(b => b.id === brId);
+                        if (!br) return;
+                        const rar = RARITIES[br.rarity] || RARITIES.common;
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `px-2.5 py-1 rounded-xl text-[11px] font-bold border ${rar.badgeClass} hover:brightness-110 transition active:scale-95`;
+                        btn.textContent = `${br.name} • ${rar.label}`;
+                        btn.addEventListener('click', () => {
+                            const idx = Number(breedTargetSlotSelect?.value || 0);
+                            applyBreedToSlot(br.id, idx);
+                        });
+                        unlockedBreedsList.appendChild(btn);
+                    });
+                }
+            }
+
+            if (openAccessoryCaseBtn) {
+                openAccessoryCaseBtn.addEventListener('click', () => {
+                    const price = 120;
+                    if (state.coins < price) {
+                        showToast('🪙 Не хватает монет на кейс аксессуаров (нужно 120 🪙)');
+                        return;
+                    }
+                    state.coins -= price;
+                    const picked = rollWeightedItem(ACCESSORY_ITEMS);
+                    const isNew = !state.unlockedAccessories.includes(picked.id);
+                    if (isNew) state.unlockedAccessories.push(picked.id);
+
+                    const slotIdx = Number(equipSlotSelect?.value || 0);
+                    equipAccessoryToSlot(picked.id, slotIdx);
+
+                    state.lastDrop = { kind: 'accessory', id: picked.id, name: picked.name, rarity: picked.rarity, isNew };
+                    syncRecordAndCoinsUi();
+                    renderCaseDropUi(state.lastDrop);
+                    renderInventoryLists();
+                });
+            }
+
+            if (openBreedCaseBtn) {
+                openBreedCaseBtn.addEventListener('click', () => {
+                    const price = 160;
+                    if (state.coins < price) {
+                        showToast('🪙 Не хватает монет на кейс пород (нужно 160 🪙)');
+                        return;
+                    }
+                    state.coins -= price;
+                    const picked = rollWeightedItem(DOG_BREEDS);
+                    const isNew = !state.unlockedBreeds.includes(picked.id);
+                    if (isNew) state.unlockedBreeds.push(picked.id);
+
+                    const slotIdx = Number(breedTargetSlotSelect?.value || 0);
+                    applyBreedToSlot(picked.id, slotIdx);
+
+                    state.lastDrop = { kind: 'breed', id: picked.id, name: picked.name, rarity: picked.rarity, isNew };
+                    syncRecordAndCoinsUi();
+                    renderCaseDropUi(state.lastDrop);
+                    renderInventoryLists();
+                });
+            }
+
+            // --- 11. РЕПЛИКИ И РЕДКИЕ ФОТО-МОМЕНТЫ ---
+            const SPEECH_POOLS = {
+                stop: ['Стоим! Лапы на месте', 'Ну что, погнали или как?', 'Я как венсус, только на перроне', 'Тормоза в пол, держимся!'],
+                slow: ['Ну типу слабо...', 'Разгоняемся потихоньку', 'Че так медленно? Давай газу!', 'Я как венсус, только на разминке', 'Типу слабо, ветер еле дует'],
+                medium: ['Уже бодрее!', 'Ветер в ушах! Кайф!', 'Держимся крепче за поручень!', 'Почти как венсус!', 'Норм скорость, брыли треплет'],
+                high: ['АААА!', 'АААААА!', 'СЛИШКОМ БЫСТРО! АААА!', 'Я КАК ВЕНСУС!', 'ДЕРЖИТЕ ШАПКИ! ААА!', 'ПОЛНЫЙ ФОРСАЖ! АААА!'],
+                brake: ['Ух, отдача вперёд!', 'Тормозим! Задние лапы вперёд!', 'Резкий стоп, чуть не улетел вперёд!'],
+                landed: ['Я в норме, всё норм!', 'Приземлился красиво, всё норм ✓', 'Мягкая посадка, я как венсус!'],
+                photo: ['📸 Щёлк! Красивый кадр!', '📸 Фоткаем на полном ходу!', '📸 В кадре — легенда поезда!']
+            };
+
+            const speechBubbleGroup = createSvgElement('g', { opacity: '0', 'pointer-events': 'none' });
+            const speechBubbleBg = createSvgElement('rect', {
+                x: '-90', y: '-22', width: '180', height: '30', rx: '14',
+                fill: '#0f172a', 'fill-opacity': '0.92', stroke: '#38bdf8', 'stroke-width': '2'
+            });
+            const speechBubblePointer = createSvgElement('polygon', {
+                points: '-8,8 8,8 0,18', fill: '#0f172a', stroke: '#38bdf8', 'stroke-width': '1.5'
+            });
+            const speechBubbleText = createSvgElement('text', {
+                x: '0', y: '-3', 'text-anchor': 'middle',
+                'font-family': 'Inter, sans-serif', 'font-size': '12', 'font-weight': '800', fill: '#f8fafc'
+            });
+            speechBubbleGroup.appendChild(speechBubbleBg);
+            speechBubbleGroup.appendChild(speechBubblePointer);
+            speechBubbleGroup.appendChild(speechBubbleText);
+            if (pugSpeechBubblesLayer) pugSpeechBubblesLayer.appendChild(speechBubbleGroup);
+
+            let lastSpokenAt = 0;
+
+            function speakPhraseOutLoud(phrase) {
+                if (!state.soundEnabled || !state.voiceEnabled) return;
+                if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(phrase);
+                    utter.lang = 'ru-RU';
+                    utter.rate = state.currentSpeed > 240 ? 1.35 : 1.05;
+                    utter.pitch = 1.25;
+                    utter.volume = 0.7;
+                    window.speechSynthesis.speak(utter);
+                } catch (_) {}
+            }
+
+            function triggerPugSpeech(contextType = 'auto', forcedPugIdx = null, customText = null) {
+                const nowMs = performance.now();
+                if (contextType === 'auto' && nowMs - lastSpokenAt < 1600) return;
+
+                let bucketKey = 'medium';
+                if (contextType === 'brake') bucketKey = 'brake';
+                else if (contextType === 'landed') bucketKey = 'landed';
+                else if (contextType === 'photo') bucketKey = 'photo';
+                else if (state.currentSpeed < 12) bucketKey = 'stop';
+                else if (state.currentSpeed < 115) bucketKey = 'slow';
+                else if (state.currentSpeed < 225) bucketKey = 'medium';
+                else bucketKey = 'high';
+
+                const pool = SPEECH_POOLS[bucketKey] || SPEECH_POOLS.medium;
+                const phrase = customText || pool[Math.floor(Math.random() * pool.length)];
+
+                const onTrainIndices = pugsState.map((p, idx) => (p.onTrain ? idx : -1)).filter(idx => idx !== -1);
+                const chosenIdx = (forcedPugIdx !== null && pugsState[forcedPugIdx]?.onTrain)
+                    ? forcedPugIdx
+                    : (onTrainIndices.length > 0 ? onTrainIndices[Math.floor(Math.random() * onTrainIndices.length)] : 0);
+
+                state.activeSpeech = {
+                    pugIndex: chosenIdx,
+                    text: phrase,
+                    ttl: 2.3,
+                    maxTtl: 2.3,
+                    isHigh: bucketKey === 'high'
+                };
+                lastSpokenAt = nowMs;
+
+                const estWidth = Math.max(132, Math.min(268, phrase.length * 8.2 + 28));
+                speechBubbleBg.setAttribute('x', (-estWidth / 2).toFixed(1));
+                speechBubbleBg.setAttribute('width', estWidth.toFixed(1));
+                const strokeCol = bucketKey === 'high' ? '#fb7185' : (bucketKey === 'photo' ? '#e879f9' : '#38bdf8');
+                speechBubbleBg.setAttribute('stroke', strokeCol);
+                speechBubblePointer.setAttribute('stroke', strokeCol);
+                speechBubbleText.textContent = phrase;
+
+                speakPhraseOutLoud(phrase);
+            }
+
+            function renderPhotoLog() {
+                if (!photoLogStrip || !photoCountBadge) return;
+                photoCountBadge.textContent = `${state.photosLog.length} кадров`;
+                if (state.photosLog.length === 0) {
+                    photoLogStrip.innerHTML = '<span class="italic">Кадров пока нет — ждите редкий момент или нажмите «Фоткнуть».</span>';
+                    return;
+                }
+                photoLogStrip.innerHTML = '';
+                state.photosLog.slice(0, 6).forEach(item => {
+                    const chip = document.createElement('span');
+                    chip.className = 'shrink-0 px-2.5 py-1 rounded-xl bg-fuchsia-950/60 border border-fuchsia-500/40 text-fuchsia-200 font-semibold text-[11px]';
+                    chip.textContent = `📸 ${item.pugName} • ${item.trainName} (${item.speed} км/ч)`;
+                    photoLogStrip.appendChild(chip);
+                });
+            }
+
+            function triggerPugPhotoMoment() {
+                const onBoard = pugsState.filter(p => p.onTrain);
+                const chosen = onBoard.length > 0 ? onBoard[Math.floor(Math.random() * onBoard.length)] : pugsState[0];
+                const tr = getActiveTrain();
+                const spdNow = Math.round(state.currentSpeed);
+                const memberName = getSlotDisplayName(chosen.cfg);
+
+                if (cameraFlashOverlay) {
+                    cameraFlashOverlay.classList.remove('camera-flash-anim');
+                    void cameraFlashOverlay.offsetWidth;
+                    cameraFlashOverlay.classList.add('camera-flash-anim');
+                }
+                playShutterSound();
+
+                state.photosLog.unshift({
+                    pugName: memberName,
+                    trainName: tr.label,
+                    speed: spdNow
+                });
+                renderPhotoLog();
+                lastSpokenAt = 0;
+                triggerPugSpeech('photo', chosen.cfg.id, `📸 ${memberName} в кадре! (${spdNow} км/ч)`);
+                showToast(`📸 Редкое фото: ${memberName} на «${tr.label}»!`);
+            }
+
+            if (takePhotoNowBtn) {
+                takePhotoNowBtn.addEventListener('click', triggerPugPhotoMoment);
+            }
+            if (sayPhraseNowBtn) {
+                sayPhraseNowBtn.addEventListener('click', () => {
+                    lastSpokenAt = 0;
+                    triggerPugSpeech('auto');
+                });
+            }
+
+            // --- 12. МАГАЗИН БАФФОВ ---
+            function getBuffCost(buff) {
+                const lvl = state.buffLevels[buff.id] || 0;
+                return buff.baseCost + lvl * 65;
+            }
+
+            function renderBuffsShop() {
+                if (!buffsShopGrid) return;
+                buffsShopGrid.innerHTML = '';
+
+                BUFFS_CATALOG.forEach(buff => {
+                    const lvl = state.buffLevels[buff.id] || 0;
+                    const maxed = lvl >= buff.maxLevel;
+                    const cost = getBuffCost(buff);
+                    const canAfford = !maxed && state.coins >= cost;
+
+                    const card = document.createElement('div');
+                    card.className = 'flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-3';
+
+                    const info = document.createElement('div');
+                    info.innerHTML = `
+                        <div class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5">
+                            <span>${buff.icon}</span>
+                            <span>${buff.name}</span>
+                            <span class="text-[11px] font-display text-cyan-300">Ур.${lvl}/${buff.maxLevel}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 leading-snug mt-0.5">${buff.desc}</div>
+                    `;
+
+                    const buyBtn = document.createElement('button');
+                    buyBtn.type = 'button';
+                    if (maxed) {
+                        buyBtn.disabled = true;
+                        buyBtn.className = 'shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-950/60 text-emerald-300 border border-emerald-700/40 cursor-default';
+                        buyBtn.textContent = 'МАКС';
+                    } else {
+                        buyBtn.disabled = !canAfford;
+                        buyBtn.className = canAfford
+                            ? 'shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-95 shadow'
+                            : 'shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed';
+                        buyBtn.textContent = `Купить ${cost} 🪙`;
+                        buyBtn.addEventListener('click', () => {
+                            if (state.coins < cost || state.buffLevels[buff.id] >= buff.maxLevel) return;
+                            state.coins -= cost;
+                            state.buffLevels[buff.id] += 1;
+                            if (buff.id === 'turbo') {
+                                renderTrainSilhouette();
+                            }
+                            syncRecordAndCoinsUi();
+                            showToast(`✨ Бафф «${buff.name}» прокачан до Ур.${state.buffLevels[buff.id]}!`);
+                        });
+                    }
+
+                    card.appendChild(info);
+                    card.appendChild(buyBtn);
+                    buffsShopGrid.appendChild(card);
+                });
+            }
+
+            // --- 13. СРЫВ ПО 1 С МИНИМУМОМ 1 НА БОРТУ И БЕЗОПАСНОЕ ПРИЗЕМЛЕНИЕ ---
+            function updatePugCountersUi() {
+                const onBoard = pugsState.filter(p => p.onTrain).length;
+                const landedCount = pugsState.filter(p => p.landed).length;
+                if (hudPugCount) hudPugCount.textContent = `${onBoard} / 6`;
+                if (hudFallenCount) hudFallenCount.textContent = `(${landedCount} упало)`;
+
+                if (safeLandedSummary) {
+                    if (landedCount === 0) {
+                        safeLandedSummary.textContent = 'Все 6 участников держатся крепко';
+                        safeLandedSummary.className = 'text-[11px] font-semibold text-emerald-300 text-right leading-tight';
+                    } else {
+                        const names = pugsState.filter(p => p.landed).map(p => getSlotDisplayName(p.cfg).split(' ')[0]);
+                        safeLandedSummary.textContent = `На земле (всё норм): ${names.join(', ')}`;
+                        safeLandedSummary.className = 'text-[11px] font-semibold text-cyan-300 text-right leading-tight';
+                    }
+                }
+
+                if (crewStatusPill) {
+                    crewStatusPill.textContent = `На поезде: ${onBoard} • На земле (всё норм): ${landedCount}`;
+                }
+            }
+
+            function respawnAllPugs() {
+                pugsState.forEach(p => {
+                    p.onTrain = true;
+                    p.landed = false;
+                    p.trainSvg.localRecoil = 0.45;
+                    p.trainSvg.root.setAttribute('opacity', '1');
+                    p.safeSvg.root.setAttribute('opacity', '0');
+                    p.safeSvg.fallProgress = 0;
+                });
+                state.fallCooldown = 0.6;
+                updatePugCountersUi();
+                triggerPugSpeech('auto');
+            }
+
+            if (respawnPugsBtn) {
+                respawnPugsBtn.addEventListener('click', respawnAllPugs);
+            }
+
+            function detachOneRandomPug() {
+                const candidates = pugsState.filter(p => p.onTrain);
+                if (candidates.length <= 1) return false;
+
+                const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+                chosen.onTrain = false;
+                chosen.landed = true;
+                chosen.trainSvg.root.setAttribute('opacity', '0');
+                chosen.safeSvg.root.setAttribute('opacity', '1');
+                chosen.safeSvg.fallProgress = 0;
+
+                pugsState.forEach(other => {
+                    if (other.onTrain) {
+                        other.trainSvg.localRecoil = Math.min(1.5, other.trainSvg.localRecoil + 0.55);
+                    }
+                });
+
+                updatePugCountersUi();
+                lastSpokenAt = 0;
+                triggerPugSpeech('landed', null, `🪂 ${getSlotDisplayName(chosen.cfg)}: всё норм ✓`);
+                return true;
+            }
+
+            updatePugCountersUi();
+
+            // --- 14. ЛОКАЦИИ И РЕЖИМ ДЕНЬ / НОЧЬ ---
+            function updateLocationButtonsUi() {
+                locationBtns.forEach(btn => {
+                    const active = btn.dataset.location === state.location;
+                    if (active) {
+                        btn.classList.add('ring-2', 'ring-cyan-400', 'bg-cyan-950/60', 'text-cyan-200', 'border-cyan-500/60');
+                        btn.classList.remove('bg-slate-800', 'text-slate-200', 'border-slate-700');
+                    } else {
+                        btn.classList.remove('ring-2', 'ring-cyan-400', 'bg-cyan-950/60', 'text-cyan-200', 'border-cyan-500/60');
+                        btn.classList.add('bg-slate-800', 'text-slate-200', 'border-slate-700');
+                    }
+                });
+            }
+
+            locationBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.location = btn.dataset.location;
+                    updateLocationButtonsUi();
+                    rebuildLocationScene();
+                });
+            });
+
+            updateLocationButtonsUi();
+
+            function applyDayNightTheme(isNight) {
+                state.isNight = isNight;
+
+                if (isNight) {
+                    if (themeIcon) themeIcon.textContent = '🌙';
+                    if (themeLabel) themeLabel.textContent = 'Ночь';
+                    if (themeToggleBtn) themeToggleBtn.classList.add('border-sky-500/60', 'bg-indigo-950/70', 'text-sky-200');
+                    if (sceneContainer) {
+                        sceneContainer.classList.remove('bg-sky-300');
+                        sceneContainer.classList.add('bg-slate-950', 'night-glow');
+                    }
+                    if (topSpeedHud) topSpeedHud.classList.add('border-sky-500/40');
+
+                    if (skyRect) skyRect.setAttribute('fill', 'url(#skyNightGrad)');
+                    if (daySun) daySun.setAttribute('opacity', '0');
+                    if (nightSkyGroup) nightSkyGroup.setAttribute('opacity', '1');
+                    if (layerCityHorizon) layerCityHorizon.setAttribute('opacity', state.location === 'city' ? '1' : '0.35');
+
+                    cloudsData.forEach(c => c.el.setAttribute('opacity', '0.14'));
+                    farHillsData.forEach(h => h.el.setAttribute('fill', 'url(#hillFarNightGrad)'));
+
+                    poleNightLights.forEach(p => p.group.setAttribute('opacity', '1'));
+                    if (trainNightShade) trainNightShade.setAttribute('opacity', '0.32');
+                    if (nightGroundGlow) nightGroundGlow.setAttribute('opacity', '0.42');
+                    if (headlightBeam) headlightBeam.setAttribute('opacity', '0.92');
+                    if (tailMarkerHalo) tailMarkerHalo.setAttribute('opacity', '0.75');
+
+                    if (embankmentBase) embankmentBase.setAttribute('fill', '#1e293b');
+                    if (embankmentBallast) embankmentBallast.setAttribute('fill', '#334155');
+                    if (railTop) railTop.setAttribute('fill', '#94a3b8');
+                    if (railHighlight) railHighlight.setAttribute('fill', '#fef08a');
+                } else {
+                    if (themeIcon) themeIcon.textContent = '☀️';
+                    if (themeLabel) themeLabel.textContent = 'День';
+                    if (themeToggleBtn) themeToggleBtn.classList.remove('border-sky-500/60', 'bg-indigo-950/70', 'text-sky-200');
+                    if (sceneContainer) {
+                        sceneContainer.classList.add('bg-sky-300');
+                        sceneContainer.classList.remove('bg-slate-950', 'night-glow');
+                    }
+                    if (topSpeedHud) topSpeedHud.classList.remove('border-sky-500/40');
+
+                    if (skyRect) skyRect.setAttribute('fill', 'url(#skyDayGrad)');
+                    if (daySun) daySun.setAttribute('opacity', '1');
+                    if (nightSkyGroup) nightSkyGroup.setAttribute('opacity', '0');
+                    if (layerCityHorizon) layerCityHorizon.setAttribute('opacity', '0');
+
+                    cloudsData.forEach(c => c.el.setAttribute('opacity', '0.9'));
+                    farHillsData.forEach(h => h.el.setAttribute('fill', 'url(#hillFarGrad)'));
+
+                    poleNightLights.forEach(p => p.group.setAttribute('opacity', '0'));
+                    if (trainNightShade) trainNightShade.setAttribute('opacity', '0');
+                    if (nightGroundGlow) nightGroundGlow.setAttribute('opacity', '0');
+                    if (headlightBeam) headlightBeam.setAttribute('opacity', '0.24');
+                    if (tailMarkerHalo) tailMarkerHalo.setAttribute('opacity', '0.2');
+
+                    if (embankmentBase) embankmentBase.setAttribute('fill', '#475569');
+                    if (embankmentBallast) embankmentBallast.setAttribute('fill', '#64748b');
+                    if (railTop) railTop.setAttribute('fill', '#cbd5e1');
+                    if (railHighlight) railHighlight.setAttribute('fill', '#f8fafc');
+                }
+
+                renderTrainSilhouette();
+                rebuildLocationScene();
+            }
+
+            if (themeToggleBtn) {
+                themeToggleBtn.addEventListener('click', () => {
+                    applyDayNightTheme(!state.isNight);
+                });
+            }
+
+            // --- 15. ПРОЦЕДУРНЫЙ ЗВУК (Web Audio API) ---
+            let audioCtx = null;
+            let windGain = null;
+            let windFilter = null;
+            let motorOsc = null;
+            let motorGain = null;
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundIcon = document.getElementById('soundIcon');
+            const soundLabel = document.getElementById('soundLabel');
+
+            function initWebAudio() {
+                if (audioCtx) return;
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    audioCtx = new AudioContextClass();
+
+                    const bufferSize = audioCtx.sampleRate * 2;
+                    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = noiseBuffer.getChannelData(0);
+                    let b0 = 0, b1 = 0, b2 = 0;
+                    for (let i = 0; i < bufferSize; i++) {
+                        const white = Math.random() * 2 - 1;
+                        b0 = 0.99765 * b0 + white * 0.0990460;
+                        b1 = 0.96300 * b1 + white * 0.2965164;
+                        b2 = 0.57000 * b2 + white * 1.0526913;
+                        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.08;
+                    }
+
+                    const noiseSource = audioCtx.createBufferSource();
+                    noiseSource.buffer = noiseBuffer;
+                    noiseSource.loop = true;
+
+                    windFilter = audioCtx.createBiquadFilter();
+                    windFilter.type = 'bandpass';
+                    windFilter.frequency.value = 260;
+                    windFilter.Q.value = 1.6;
+
+                    windGain = audioCtx.createGain();
+                    windGain.gain.value = 0;
+
+                    noiseSource.connect(windFilter);
+                    windFilter.connect(windGain);
+                    windGain.connect(audioCtx.destination);
+                    noiseSource.start();
+
+                    motorOsc = audioCtx.createOscillator();
+                    motorOsc.type = 'triangle';
+                    motorOsc.frequency.value = 65;
+
+                    motorGain = audioCtx.createGain();
+                    motorGain.gain.value = 0;
+
+                    motorOsc.connect(motorGain);
+                    motorGain.connect(audioCtx.destination);
+                    motorOsc.start();
+                } catch (_) {}
+            }
+
+            function playWheelClack(freq = 110) {
+                if (!state.soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(38, now + 0.075);
+
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.085);
+                } catch (_) {}
+            }
+
+            function playShutterSound() {
+                if (!state.soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(920, now);
+                    osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.065);
+                } catch (_) {}
+            }
+
+            function playStationChime() {
+                if (!state.soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                try {
+                    const now = audioCtx.currentTime;
+                    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+                        gain.gain.setValueAtTime(0.08, now + idx * 0.09);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.09);
+                        osc.stop(now + idx * 0.09 + 0.26);
+                    });
+                } catch (_) {}
+            }
+
+            if (soundToggleBtn) {
+                soundToggleBtn.addEventListener('click', async () => {
+                    if (!state.soundEnabled) {
+                        initWebAudio();
+                        if (audioCtx && audioCtx.state === 'suspended') {
+                            try { await audioCtx.resume(); } catch (_) {}
+                        }
+                        state.soundEnabled = true;
+                        if (soundIcon) soundIcon.textContent = '🔊';
+                        if (soundLabel) soundLabel.textContent = 'Звук: Вкл';
+                        soundToggleBtn.classList.add('border-emerald-500/60', 'bg-emerald-950/40');
+                    } else {
+                        state.soundEnabled = false;
+                        if (windGain && audioCtx) windGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+                        if (motorGain && audioCtx) motorGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+                        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                            try { window.speechSynthesis.cancel(); } catch (_) {}
+                        }
+                        if (soundIcon) soundIcon.textContent = '🔇';
+                        if (soundLabel) soundLabel.textContent = 'Звук: Выкл';
+                        soundToggleBtn.classList.remove('border-emerald-500/60', 'bg-emerald-950/40');
+                    }
+                });
+            }
+
+            if (voiceToggleBtn) {
+                voiceToggleBtn.addEventListener('click', () => {
+                    state.voiceEnabled = !state.voiceEnabled;
+                    if (voiceLabel) voiceLabel.textContent = state.voiceEnabled ? 'Речь: Вкл' : 'Речь: Выкл';
+                    voiceToggleBtn.classList.toggle('border-indigo-400/60', state.voiceEnabled);
+                    voiceToggleBtn.classList.toggle('bg-indigo-950/50', state.voiceEnabled);
+                    voiceToggleBtn.classList.toggle('text-indigo-200', state.voiceEnabled);
+                });
+            }
+
+            // --- 16. УПРАВЛЕНИЕ СКОРОСТЬЮ ---
+            function setTargetSpeed(newSpeed) {
+                const maxAllowed = getEffectiveMaxSpeed();
+                const clamped = Math.max(0, Math.min(maxAllowed, Number(newSpeed) || 0));
+                const delta = clamped - state.targetSpeed;
+                state.targetSpeed = clamped;
+                if (speedSlider) speedSlider.value = clamped;
+                if (hudTargetSpeed) hudTargetSpeed.textContent = `(→${clamped})`;
+                updatePresetHighlight(clamped);
+
+                const recoilReduction = Math.max(0.35, 1 - (state.buffLevels.recoil || 0) * 0.16);
+
+                if (delta > 15) {
+                    state.recoilImpulse = Math.min(1.5, state.recoilImpulse + Math.min(1.1, delta / 120) * recoilReduction);
+                    pugsState.forEach((p, i) => {
+                        if (p.onTrain) {
+                            p.trainSvg.localRecoil = Math.min(1.5, (p.trainSvg.localRecoil + 0.45 + i * 0.05) * recoilReduction);
+                        }
+                    });
+                    triggerPugSpeech('auto');
+                } else if (delta < -15) {
+                    const brakeStrength = Math.min(1.5, Math.abs(delta) / 110) * recoilReduction;
+                    state.brakeRecoilImpulse = Math.min(1.5, state.brakeRecoilImpulse + brakeStrength);
+                    pugsState.forEach((p, i) => {
+                        if (p.onTrain) {
+                            p.trainSvg.localBrakeRecoil = Math.min(1.5, p.trainSvg.localBrakeRecoil + brakeStrength * 0.85 + i * 0.04);
+                        }
+                    });
+                    lastSpokenAt = 0;
+                    triggerPugSpeech('brake');
+                }
+            }
+
+            const HEADER_SPEED_MODES = [0, 65, 175, 265, 350];
+            if (topSpeedDownBtn) {
+                topSpeedDownBtn.addEventListener('click', () => {
+                    setTargetSpeed(state.targetSpeed - 35);
+                });
+            }
+            if (topSpeedUpBtn) {
+                topSpeedUpBtn.addEventListener('click', () => {
+                    setTargetSpeed(state.targetSpeed + 35);
+                });
+            }
+            if (topSpeedCycleBtn) {
+                topSpeedCycleBtn.addEventListener('click', () => {
+                    const maxAllowed = getEffectiveMaxSpeed();
+                    const candidates = HEADER_SPEED_MODES.map(s => Math.min(maxAllowed, s));
+                    let nextIdx = 0;
+                    for (let i = 0; i < candidates.length; i++) {
+                        if (candidates[i] > state.targetSpeed + 5) {
+                            nextIdx = i;
+                            break;
+                        }
+                    }
+                    setTargetSpeed(candidates[nextIdx]);
+                });
+            }
+
+            function updatePresetHighlight(speed) {
+                presetBtns.forEach(btn => {
+                    const btnSpeed = Number(btn.dataset.speed);
+                    if (Math.abs(btnSpeed - speed) <= 10) {
+                        btn.classList.add('ring-2', 'ring-white');
+                    } else {
+                        btn.classList.remove('ring-2', 'ring-white');
+                    }
+                });
+            }
+
+            if (speedSlider) {
+                speedSlider.addEventListener('input', (e) => {
+                    setTargetSpeed(e.target.value);
+                });
+            }
+
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setTargetSpeed(btn.dataset.speed);
+                });
+            });
+
+            updatePresetHighlight(state.targetSpeed);
+
+            // --- 17. ГЛАВНЫЙ ЦИКЛ АНИМАЦИИ ---
+            let lastTimestamp = performance.now();
+
+            function animate(now) {
+                const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+                lastTimestamp = now;
+
+                state.prevSpeed = state.currentSpeed;
+                state.currentSpeed += (state.targetSpeed - state.currentSpeed) * Math.min(1, dt * 3.5);
+                if (Math.abs(state.targetSpeed - state.currentSpeed) < 0.15) {
+                    state.currentSpeed = state.targetSpeed;
+                }
+
+                const recoilReduction = Math.max(0.35, 1 - (state.buffLevels.recoil || 0) * 0.16);
+                const rawVelChange = (state.currentSpeed - state.prevSpeed) / Math.max(dt, 0.001);
+                if (rawVelChange > 45) {
+                    state.recoilImpulse = Math.min(1.5, state.recoilImpulse + (rawVelChange / 420) * dt * 8 * recoilReduction);
+                } else if (rawVelChange < -35) {
+                    state.brakeRecoilImpulse = Math.min(1.5, state.brakeRecoilImpulse + (Math.abs(rawVelChange) / 360) * dt * 8.5 * recoilReduction);
+                }
+
+                state.recoilImpulse = Math.max(0, state.recoilImpulse - dt * 1.45);
+                state.brakeRecoilImpulse = Math.max(0, state.brakeRecoilImpulse - dt * 1.25);
+
+                const spd = state.currentSpeed;
+                const normSpeed = spd / 350;
+                state.time += dt;
+                state.fallCooldown = Math.max(0, state.fallCooldown - dt);
+
+                const stName = STATION_NAMES[state.stationIndex % STATION_NAMES.length];
+                if (spd > 1) {
+                    state.stationDistance -= (spd * 0.18) * dt;
+                    if (state.stationDistance < -180) {
+                        state.stationIndex += 1;
+                        state.stationDistance = 260;
+                        state.stationClaimed = false;
+                    }
+                }
+                const nearStation = Math.abs(state.stationDistance) <= 95;
+                if (nearStation && spd <= 8 && !state.stationClaimed) {
+                    claimStationRewardIfNeeded();
+                }
+
+                if (layerStationPlatform) {
+                    const platX = 420 + state.stationDistance * 4.2;
+                    layerStationPlatform.setAttribute('transform', `translate(${platX.toFixed(1)}, 428)`);
+                }
+                if (stationBannerText) {
+                    const distMeters = Math.max(0, Math.round(state.stationDistance));
+                    if (nearStation && state.stationClaimed) {
+                        stationBannerText.textContent = `🚉 ${stName}: награда получена ✓`;
+                        stationBannerText.className = 'text-[11px] font-extrabold text-emerald-300 truncate';
+                    } else if (nearStation) {
+                        stationBannerText.textContent = `🚉 Станция ${stName}! Тормози до 0 (+${getStationRewardCoins()} 🪙)`;
+                        stationBannerText.className = 'text-[11px] font-extrabold text-amber-300 truncate';
+                    } else {
+                        stationBannerText.textContent = `🚉 Станция: ${stName} • ${distMeters}м`;
+                        stationBannerText.className = 'text-[11px] font-extrabold text-slate-300 truncate';
+                    }
+                }
+
+                if (spd > 25) {
+                    state.photoCooldown -= dt * (1 + (state.buffLevels.photo || 0) * 0.45);
+                    if (state.photoCooldown <= 0) {
+                        state.photoCooldown = 14 + Math.random() * 12;
+                        triggerPugPhotoMoment();
+                    }
+                }
+
+                state.speechTimer -= dt;
+                if (state.speechTimer <= 0) {
+                    state.speechTimer = spd > 220 ? 2.6 : 4.2;
+                    triggerPugSpeech('auto');
+                }
+
+                const onBoardCount = pugsState.filter(p => p.onTrain).length;
+                if (onBoardCount > 1 && state.fallCooldown <= 0) {
+                    const gripShield = Math.max(0.25, 1 - (state.buffLevels.grip || 0) * 0.18);
+                    const isHardSpeeding = spd >= 265 || (spd >= 195 && state.recoilImpulse > 0.75);
+                    if (isHardSpeeding) {
+                        const chancePerSec = (spd >= 320 ? 1.35 : 0.75) * gripShield;
+                        if (Math.random() < chancePerSec * dt) {
+                            detachOneRandomPug();
+                            state.fallCooldown = 1.15;
+                        }
+                    }
+                }
+
+                const displaySpd = Math.round(spd);
+                if (hudSpeedValue) hudSpeedValue.textContent = String(displaySpd);
+
+                const effectiveBrake = Math.min(1.5, state.brakeRecoilImpulse);
+                const effectiveBack = Math.min(1.5, state.recoilImpulse);
+
+                if (effectiveBrake > effectiveBack * 0.65 && effectiveBrake > 0.08) {
+                    const brakePct = Math.min(100, Math.round(effectiveBrake * 75));
+                    if (recoilDirectionLabel) {
+                        recoilDirectionLabel.textContent = spd < 5 ? 'Остановка • Лапы вперёд' : 'Торможение • Отдача вперёд';
+                        recoilDirectionLabel.className = 'text-[10px] font-bold uppercase tracking-wider text-amber-300';
+                    }
+                    if (cheekBar) cheekBar.style.width = `${brakePct}%`;
+                    if (recoilBadge) recoilBadge.textContent = `+${brakePct}% →`;
+                } else {
+                    const combinedRecoilPct = Math.min(100, Math.round((normSpeed * 0.65 + effectiveBack * 0.55) * 100));
+                    if (recoilDirectionLabel) {
+                        recoilDirectionLabel.textContent = 'Отдача назад / Брыли';
+                        recoilDirectionLabel.className = 'text-[10px] font-bold uppercase tracking-wider text-slate-300';
+                    }
+                    if (cheekBar) cheekBar.style.width = `${combinedRecoilPct}%`;
+                    if (recoilBadge) recoilBadge.textContent = `${combinedRecoilPct}%`;
+                }
+
+                const gForceVal = (1.0 + Math.pow(normSpeed, 1.6) * 3.2 + effectiveBack * 0.9 + effectiveBrake * 1.1).toFixed(1);
+                if (hudGForce) hudGForce.textContent = `${gForceVal} G`;
+
+                if (hudModeBadge && sceneContainer && speedVignette) {
+                    if (displaySpd === 0) {
+                        hudModeBadge.textContent = effectiveBrake > 0.15 ? 'Резкий стоп!' : 'Остановка';
+                        hudModeBadge.className = effectiveBrake > 0.15
+                            ? 'text-[10px] font-extrabold text-amber-400 shrink-0'
+                            : 'text-[10px] font-extrabold text-slate-400 shrink-0';
+                        sceneContainer.classList.remove('turbo-glow');
+                        speedVignette.style.opacity = '0';
+                    } else if (effectiveBrake > 0.25) {
+                        hudModeBadge.textContent = 'Торможение';
+                        hudModeBadge.className = 'text-[10px] font-extrabold text-amber-300 shrink-0';
+                        sceneContainer.classList.remove('turbo-glow');
+                        speedVignette.style.opacity = '0';
+                    } else if (displaySpd < 100) {
+                        hudModeBadge.textContent = 'Типу слабо';
+                        hudModeBadge.className = 'text-[10px] font-extrabold text-sky-400 shrink-0';
+                        sceneContainer.classList.remove('turbo-glow');
+                        speedVignette.style.opacity = '0';
+                    } else if (displaySpd < 215) {
+                        hudModeBadge.textContent = 'Крейсерский';
+                        hudModeBadge.className = 'text-[10px] font-extrabold text-emerald-400 shrink-0';
+                        sceneContainer.classList.remove('turbo-glow');
+                        speedVignette.style.opacity = '0';
+                    } else if (displaySpd < 290) {
+                        hudModeBadge.textContent = 'Сильный разгон';
+                        hudModeBadge.className = 'text-[10px] font-extrabold text-amber-400 shrink-0';
+                        sceneContainer.classList.remove('turbo-glow');
+                        speedVignette.style.opacity = '0.35';
+                    } else {
+                        hudModeBadge.textContent = 'АААА! МАКС 🔥';
+                        hudModeBadge.className = 'text-[10px] font-extrabold text-rose-400 animate-pulse shrink-0';
+                        sceneContainer.classList.add('turbo-glow');
+                        speedVignette.style.opacity = (0.55 + Math.sin(state.time * 18) * 0.25).toFixed(2);
+                    }
+                }
+
+                const pxPerSec = spd * 9.8;
+
+                if (state.isNight) {
+                    starsData.forEach((s, idx) => {
+                        if (idx % 3 === 0) {
+                            const tw = 0.45 + 0.55 * Math.abs(Math.sin(state.time * 2.2 + s.phase));
+                            s.el.setAttribute('opacity', tw.toFixed(2));
+                        }
+                    });
+                }
+
+                cloudsData.forEach(c => {
+                    c.x -= (pxPerSec * 0.04 + 6) * dt;
+                    if (c.x < -150) c.x += c.width;
+                    c.el.setAttribute('transform', `translate(${c.x.toFixed(1)}, ${c.y}) scale(${c.scale})`);
+                });
+
+                farHillsData.forEach(h => {
+                    h.x -= pxPerSec * 0.14 * dt;
+                    if (h.x <= -1200) h.x += 2400;
+                    h.el.setAttribute('transform', `translate(${h.x.toFixed(1)}, 0)`);
+                });
+
+                cityData.forEach(b => {
+                    b.x -= pxPerSec * 0.16 * dt;
+                    if (b.x < -80) b.x += b.width;
+                    b.el.setAttribute('transform', `translate(${b.x.toFixed(1)}, ${b.y})`);
+                });
+
+                locationItems.forEach(item => {
+                    item.x -= pxPerSec * item.speedFactor * dt;
+                    if (item.x < -140) item.x += item.width;
+                    item.el.setAttribute('transform', `translate(${item.x.toFixed(1)}, ${item.y}) scale(${item.scale})`);
+                });
+
+                if (blurNode) {
+                    const blurX = spd > 120 ? ((spd - 120) / 230) * 16 : 0;
+                    blurNode.setAttribute('stdDeviation', `${blurX.toFixed(1)} 0`);
+                }
+
+                const trailLen = 15 + normSpeed * 160;
+                poleNightLights.forEach(p => {
+                    p.trail.setAttribute('width', trailLen.toFixed(0));
+                });
+
+                polesData.forEach(p => {
+                    p.x -= pxPerSec * 0.85 * dt;
+                    if (p.x < -180) p.x += p.width;
+                    p.el.setAttribute('transform', `translate(${p.x.toFixed(1)}, 0)`);
+                });
+
+                signalsData.forEach(sig => {
+                    sig.x -= pxPerSec * 0.92 * dt;
+                    if (sig.x < -60) sig.x += sig.width;
+                    sig.el.setAttribute('transform', `translate(${sig.x.toFixed(1)}, 355)`);
+                });
+
+                sleepersData.forEach(s => {
+                    s.x -= pxPerSec * dt;
+                    if (s.x < -40) s.x += s.width;
+                    s.el.setAttribute('transform', `translate(${s.x.toFixed(1)}, 0)`);
+                });
+
+                state.wheelAngle = (state.wheelAngle + (pxPerSec / 19) * (180 / Math.PI) * dt) % 360;
+                wheels.forEach(w => {
+                    const baseTransform = (w.getAttribute('transform') || '').split(' rotate')[0];
+                    w.setAttribute('transform', `${baseTransform} rotate(${state.wheelAngle.toFixed(1)})`);
+                });
+
+                if (steamConnectingRod && getActiveTrain().style === 'steam') {
+                    const rad = (state.wheelAngle * Math.PI) / 180;
+                    const rodDx = Math.cos(rad) * 5;
+                    const rodDy = Math.sin(rad) * 5;
+                    steamConnectingRod.setAttribute('x1', (170 + rodDx).toFixed(1));
+                    steamConnectingRod.setAttribute('y1', (443 + rodDy).toFixed(1));
+                    steamConnectingRod.setAttribute('x2', (810 + rodDx).toFixed(1));
+                    steamConnectingRod.setAttribute('y2', (443 + rodDy).toFixed(1));
+                }
+
+                if (trainRig) {
+                    const brakeDipY = effectiveBrake * 3.2;
+                    const brakePitch = effectiveBrake * 0.95;
+                    const bounceY = spd > 1 ? Math.sin(state.time * (12 + normSpeed * 38)) * (0.6 + normSpeed * 2.6) : 0;
+                    const pitchDeg = (spd > 1 ? Math.cos(state.time * (8 + normSpeed * 22)) * (0.1 + normSpeed * 0.38) : 0) + brakePitch;
+                    trainRig.setAttribute('transform', `translate(0, ${(bounceY + brakeDipY).toFixed(2)}) rotate(${pitchDeg.toFixed(2)}, 480, 400)`);
+                }
+
+                if (cameraRig) {
+                    if (spd > 250) {
+                        const overNorm = (spd - 250) / 100;
+                        const zoom = 1 + overNorm * 0.032;
+                        const shakeX = (Math.random() - 0.5) * overNorm * 3.5;
+                        const shakeY = (Math.random() - 0.5) * overNorm * 3.5;
+                        cameraRig.setAttribute('transform', `translate(${(600 * (1 - zoom) + shakeX).toFixed(2)}, ${(270 * (1 - zoom) + shakeY).toFixed(2)}) scale(${zoom.toFixed(4)})`);
+                    } else {
+                        cameraRig.setAttribute('transform', 'translate(0, 0) scale(1)');
+                    }
+                }
+
+                const sparkThreshold = state.isNight ? 180 : 220;
+                if (pantographSparks) {
+                    pantographSparks.setAttribute('opacity', getActiveTrain().hasPantograph && spd > sparkThreshold && Math.random() > 0.58 ? (0.6 + Math.random() * 0.4).toFixed(2) : '0');
+                }
+                if (wheelSparks) {
+                    wheelSparks.setAttribute('opacity', spd > 240 && Math.random() > 0.45 ? (0.55 + Math.random() * 0.45).toFixed(2) : '0');
+                }
+                if (aeroShockwave) {
+                    aeroShockwave.setAttribute('opacity', spd > 210 ? Math.min(0.9, (spd - 210) / 130).toFixed(2) : '0');
+                }
+
+                pugsState.forEach((p) => {
+                    const svg = p.trainSvg;
+                    svg.localRecoil = Math.max(0, svg.localRecoil - dt * 1.6);
+                    svg.localBrakeRecoil = Math.max(0, svg.localBrakeRecoil - dt * 1.25);
+
+                    const totalBack = Math.min(1.6, state.recoilImpulse * 0.85 + svg.localRecoil);
+                    const totalForward = Math.min(1.6, state.brakeRecoilImpulse * 0.9 + svg.localBrakeRecoil);
+
+                    if (p.onTrain) {
+                        const netForward = totalForward - totalBack * 0.45;
+                        const offsetX = -(totalBack * 15) + (totalForward * 18) + Math.sin(state.time * 28 + svg.phaseOffset) * totalBack * 3.2;
+                        const offsetY = -(totalBack * 4.5) + (totalForward * 3.0);
+                        const tiltDeg = -(totalBack * 9.5) + (totalForward * 11.5);
+
+                        svg.recoilWrap.setAttribute(
+                            'transform',
+                            `translate(${offsetX.toFixed(2)}, ${offsetY.toFixed(2)}) rotate(${tiltDeg.toFixed(2)})`
+                        );
+
+                        const liftAngle = -38 * (1 - normSpeed)
+                            + totalForward * 16
+                            + Math.sin(state.time * (10 + normSpeed * 30) + svg.phaseOffset) * (1.5 + normSpeed * 6.0);
+                        svg.bodyGroup.setAttribute('transform', `rotate(${liftAngle.toFixed(2)})`);
+
+                        const legKickAngle = -(totalForward * 58) - Math.sin(state.time * 22 + svg.phaseOffset) * (totalForward * 14);
+                        const legShiftX = totalForward * 14;
+                        const legShiftY = -(totalForward * 8);
+                        svg.backLegNearGroup.setAttribute(
+                            'transform',
+                            `translate(${(-92 + legShiftX).toFixed(1)}, ${(36 + legShiftY).toFixed(1)}) rotate(${legKickAngle.toFixed(1)})`
+                        );
+
+                        const scarfWave = Math.sin(state.time * (15 + normSpeed * 42) + svg.phaseOffset) * (2 + normSpeed * 12 + totalBack * 6);
+                        const scarfStretch = Math.max(0.45, 0.65 + normSpeed * 0.55 + totalBack * 0.2 - totalForward * 0.25);
+                        svg.scarf.setAttribute('transform', `translate(-14, 21) scale(${scarfStretch.toFixed(2)}, 1) rotate(${scarfWave.toFixed(1)}) translate(14, -21)`);
+
+                        const headShakeY = 6 + (totalForward * 4.5) + Math.sin(state.time * (18 + normSpeed * 44) + svg.phaseOffset) * (normSpeed * 3.0 + totalBack * 2.2);
+                        const headShiftX = 8 + (totalForward * 7.5) - (totalBack * 3.0);
+                        svg.head.setAttribute('transform', `translate(${headShiftX.toFixed(2)}, ${headShakeY.toFixed(2)})`);
+
+                        svg.collarTag.setAttribute('cx', (-10 - normSpeed * 8 - totalBack * 4 + totalForward * 6).toFixed(1));
+                        svg.collarTag.setAttribute('cy', (43 - normSpeed * 7).toFixed(1));
+
+                        const earFlapFreq = 14 + normSpeed * 55;
+                        const earFlapAmp = 4 + normSpeed * 24 + totalBack * 8;
+                        const earRotFront = -normSpeed * 24 - totalBack * 10 + totalForward * 18 + Math.sin(state.time * earFlapFreq + svg.phaseOffset) * earFlapAmp;
+                        const earRotBack = -normSpeed * 20 - totalBack * 8 + totalForward * 15 + Math.cos(state.time * earFlapFreq * 1.1 + svg.phaseOffset) * (earFlapAmp * 0.9);
+                        svg.earFront.setAttribute('transform', `rotate(${earRotFront.toFixed(1)}, -6, -20)`);
+                        svg.earBack.setAttribute('transform', `rotate(${earRotBack.toFixed(1)}, 4, -22)`);
+
+                        const tongueStretch = Math.max(0.6, 1 + normSpeed * 0.72 + totalBack * 0.25 - totalForward * 0.2);
+                        const tongueWave = Math.sin(state.time * (16 + normSpeed * 48) + svg.phaseOffset) * (3 + normSpeed * 18);
+                        svg.tongue.setAttribute('transform', `translate(12, 18) scale(${tongueStretch.toFixed(2)}, 1) rotate(${tongueWave.toFixed(1)}) translate(-12, -18)`);
+                        svg.tongueLine.setAttribute('transform', `translate(12, 18) scale(${tongueStretch.toFixed(2)}, 1) rotate(${tongueWave.toFixed(1)}) translate(-12, -18)`);
+
+                        const cheekStretchX = Math.max(0.75, 1 + normSpeed * 0.8 + totalBack * 0.35 - totalForward * 0.15);
+                        const cheekFlutter = Math.sin(state.time * (25 + normSpeed * 64) + svg.phaseOffset) * (normSpeed * 3.8);
+                        svg.cheek.setAttribute('transform', `translate(10, 12) scale(${cheekStretchX.toFixed(2)}, ${(1 + normSpeed * 0.25).toFixed(2)}) translate(-10, -12) translate(${(-normSpeed * 5 - totalBack * 3 + netForward * 4).toFixed(1)}, ${cheekFlutter.toFixed(1)})`);
+
+                        svg.squint.setAttribute('opacity', normSpeed > 0.55 || totalBack > 0.5 || totalForward > 0.65 ? '0.65' : '0');
+
+                        const tailRot = -normSpeed * 26 - totalForward * 24 + Math.sin(state.time * 32 + svg.phaseOffset) * (normSpeed * 9);
+                        svg.tail.setAttribute('transform', `rotate(${tailRot.toFixed(1)}, -110, 24)`);
+                    }
+
+                    if (p.landed) {
+                        const safe = p.safeSvg;
+                        safe.fallProgress = Math.min(1, safe.fallProgress + dt * 0.75);
+                        const t = safe.fallProgress;
+
+                        if (t < 0.72) {
+                            const pT = t / 0.72;
+                            const easeOut = 1 - Math.pow(1 - pT, 2);
+                            const curX = safe.startX + (safe.groundX - safe.startX) * easeOut + Math.sin(state.time * 5 + p.cfg.id) * 10 * (1 - pT);
+                            const curY = safe.startY + (safe.groundY - safe.startY) * easeOut;
+                            const sway = Math.sin(state.time * 6 + p.cfg.id) * 8 * (1 - pT);
+                            safe.parachute.setAttribute('opacity', '1');
+                            safe.root.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)}) rotate(${sway.toFixed(1)})`);
+                        } else {
+                            safe.parachute.setAttribute('opacity', '0');
+                            const bounce = Math.abs(Math.sin(state.time * 5.5 + p.cfg.id)) * 3.5;
+                            safe.root.setAttribute('transform', `translate(${safe.groundX}, ${(safe.groundY - bounce).toFixed(1)})`);
+                            const tailWag = Math.sin(state.time * 16 + p.cfg.id) * 24;
+                            safe.wagTail.setAttribute('transform', `rotate(${tailWag.toFixed(1)}, -18, -4)`);
+                        }
+                    }
+                });
+
+                if (state.activeSpeech && state.activeSpeech.ttl > 0) {
+                    state.activeSpeech.ttl -= dt;
+                    const spPug = pugsState[state.activeSpeech.pugIndex];
+                    if (spPug && spPug.onTrain) {
+                        const fadeAlpha = Math.min(1, state.activeSpeech.ttl * 2.5);
+                        const bx = Math.max(135, Math.min(1065, spPug.cfg.x + 8));
+                        const by = spPug.cfg.y - 54 + Math.sin(state.time * 12) * (state.activeSpeech.isHigh ? 3.5 : 1.2);
+                        speechBubbleGroup.setAttribute('transform', `translate(${bx.toFixed(1)}, ${by.toFixed(1)})`);
+                        speechBubbleGroup.setAttribute('opacity', fadeAlpha.toFixed(2));
+                    } else {
+                        speechBubbleGroup.setAttribute('opacity', '0');
+                    }
+                } else {
+                    speechBubbleGroup.setAttribute('opacity', '0');
+                }
+
+                const windOpacity = spd > 30 ? Math.min(0.82, (spd - 30) / 260) : 0;
+                windLinesData.forEach(w => {
+                    w.x -= (pxPerSec * 1.5 * w.speedMult + 130) * dt;
+                    if (w.x < -w.len - 50) {
+                        w.x = 1250 + Math.random() * 200;
+                        w.y = 55 + Math.random() * 380;
+                    }
+                    if (state.isNight && w.isAccent) {
+                        w.el.setAttribute('stroke', spd > 260 ? '#f43f5e' : '#38bdf8');
+                    } else {
+                        w.el.setAttribute('stroke', '#ffffff');
+                    }
+                    w.el.setAttribute('opacity', windOpacity.toFixed(2));
+                    w.el.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)}) scale(${(0.6 + normSpeed * 1.4).toFixed(2)}, 1)`);
+                });
+
+                if (state.soundEnabled && audioCtx && windGain && windFilter && motorGain && motorOsc) {
+                    const nowCtx = audioCtx.currentTime;
+                    if (spd < 2) {
+                        windGain.gain.setTargetAtTime(0, nowCtx, 0.08);
+                        motorGain.gain.setTargetAtTime(0, nowCtx, 0.08);
+                    } else {
+                        const profile = getActiveTrain().soundProfile;
+                        const pitchMult = profile === 'steam' ? 0.72 : (profile === 'dresina' ? 1.35 : 1.0);
+                        windGain.gain.setTargetAtTime(Math.min(0.28, 0.02 + normSpeed * 0.24), nowCtx, 0.08);
+                        windFilter.frequency.setTargetAtTime((180 + normSpeed * 1050) * pitchMult, nowCtx, 0.08);
+
+                        motorOsc.frequency.setTargetAtTime((60 + normSpeed * 190) * pitchMult, nowCtx, 0.1);
+                        motorGain.gain.setTargetAtTime(0.02 + normSpeed * 0.05, nowCtx, 0.1);
+
+                        const clackInterval = Math.max(0.14, 1.35 - normSpeed * 1.2);
+                        if (state.time - state.lastClackTime > clackInterval) {
+                            state.lastClackTime = state.time;
+                            const baseFreq = profile === 'steam' ? 85 : (profile === 'dresina' ? 145 : 115);
+                            playWheelClack(baseFreq);
+                            setTimeout(() => {
+                                if (state.soundEnabled && state.currentSpeed > 5) {
+                                    playWheelClack(baseFreq * 0.78);
+                                }
+                            }, 85);
+                        }
+                    }
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            // Инициализация всех компонентов интерфейса и анимационного цикла
+            renderTrainSelectorButtons();
+            renderTrainSilhouette();
+            rebuildLocationScene();
+            refreshSlotSelectors();
+            renderInventoryLists();
+            renderCaseDropUi(null);
+            renderBuffsShop();
+            renderPhotoLog();
+            renderLeaderboard();
+            syncRecordAndCoinsUi();
+            triggerPugSpeech('auto', 0);
+            requestAnimationFrame(animate);
+        });
+    </script>
+</body>
+</html>
